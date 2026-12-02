@@ -1,10 +1,10 @@
 # Business Record Decision (BRD)
 
-**Projeto:** App Estudo Rotativo (nome de trabalho)  
-**Versão:** 0.15  
-**Estado:** Aprovado  
-**Data:** 01/12/2026  
-**Revisão editorial:** Texto consolidado após a aprovação, com preservação das regras de negócio.  
+**Projeto:** App Estudo Rotativo (nome de trabalho)\
+**Versão:** 0.16\
+**Estado:** Aprovado\
+**Data:** 02/12/2026\
+**Revisão de escopo:** Incorpora o recorte de lançamento confirmado por Asher em 02/12/2026.
 **Fontes:** Entrevista de negócio e respostas de Asher à validação da versão 0.13, de 01/12/2026.
 
 ## 1. Contexto e problema
@@ -13,7 +13,8 @@ Estudantes de qualquer idade precisam saber o que estudar a seguir e recuperar o
 
 ## 2. Escopo e delimitação
 
-- **Primeira versão.** Listas reutilizáveis com rotação e sugestão de tipo, sessões planejadas e avulsas com um intervalo editável, histórico com filtros, uso offline, backup, restauração e sincronização.
+- **Primeira versão.** Listas reutilizáveis com rotação e sugestão de tipo, sessões planejadas e avulsas com um intervalo editável, histórico com filtros, tutorial e uso offline. A primeira entrega é uma PWA hospedada, sem conta. Atualizações preservam os registros existentes (RQ-004).
+- **Pós-MVP.** Conta opcional para backup, restauração e sincronização entre aparelhos. Android pela Play Store e implantação residencial em LAN ficam para evolução.
 - **Evoluções da consulta.** Filtrar o histórico pela disciplina planejada, com os cadastros mais recentes primeiro. Reunir os tópicos de cada disciplina estudada em uma visão única, independentemente das listas.
 - **Demais evoluções.** Sugerir o tipo pela data efetiva do estudo, permitir vários intervalos por sessão, oferecer gráficos e métricas por tópico e guardar PDFs, links e imagens. Usos específicos para pesquisadores e exclusão ou substituição de sessões inválidas ficam para avaliação futura.
 
@@ -74,14 +75,17 @@ Estudantes de qualquer idade precisam saber o que estudar a seguir e recuperar o
 ### FL-005 — Consultar e preservar informações
 
 - **RQ-001 — Uso offline:** Sem conexão, o estudante pode consultar listas, histórico e notas disponíveis no aparelho e iniciar, encerrar e editar sessões.
-- **RQ-002 — Backup e sincronização:** A primeira versão permite fazer backup e sincronizar os dados entre aparelhos com conexão à internet.
-- **RQ-003 — Restauração:** Ao trocar ou perder o aparelho, o estudante pode restaurar listas, histórico e notas a partir de um backup, com conexão à internet.
+- **RQ-002 — Backup e sincronização:** No pós-MVP, uma conta permite fazer backup e sincronizar os dados entre aparelhos com conexão à internet.
+- **RQ-003 — Restauração:** No pós-MVP, ao trocar ou perder o aparelho, o estudante pode restaurar listas, histórico e notas a partir de um backup, com conexão à internet.
 - **Conflito de sincronização:** Se dois aparelhos alterarem offline a mesma sessão, o estudante pode revisar as duas versões e corrigir o registro ou escolher qual versão prevalece.
 - **Restauração com registros existentes:** A restauração preserva os itens já existentes no aparelho e recupera os itens ausentes do backup.
-- **Critério de aceite offline:** Com uma lista disponível no aparelho e sem internet, o estudante consegue iniciar uma sessão, encerrá-la com notas, corrigir seus horários e consultar o registro no histórico. Com conexão, o registro pode ser sincronizado com outro aparelho.
+- **Critério de aceite offline:** Com uma lista disponível no aparelho e sem internet, o estudante consegue iniciar uma sessão, encerrá-la com notas, corrigir seus horários e consultar o registro no histórico. No pós-MVP, com conta e conexão, o registro pode ser sincronizado com outro aparelho.
 - **Critério de aceite da restauração:** Dado um backup com listas, sessões e notas, o estudante consegue restaurar essas informações em outro aparelho conectado à internet.
+
+- **RQ-004 — Preservação em atualizações:** Atualizar a ferramenta preserva listas, rotação, sessões, notas e rascunhos. No pós-MVP, vincular uma conta preserva os dados locais e permite sincronizar os registros existentes.
 
 ## 4. Revisão e aprovação
 
 - **Histórico.** As versões 0.1 a 0.13 consolidaram a entrevista sobre listas, sessões, histórico e disponibilidade dos dados. A revisão da 0.13 trouxe ajustes incorporados na 0.14, incluindo glossário e filtro futuro. A 0.15 confirmou a sugestão de tipo pela ordem de cadastro e o compartilhamento de disciplinas.
 - **Aprovação:** Asher aprovou a versão 0.15 em 01/12/2026, na conversa do projeto, como base para o PRD.
+- **Aprovação da revisão 0.16:** Asher confirmou em 02/12/2026 o MVP local, o adiamento das funções remotas e a preservação dos registros nas atualizações.
