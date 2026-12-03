@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Estudo Rotativo · Esboço do Início</title>
+  <link rel="stylesheet" href="https://unpkg.com/lucide-static@0.468.0/font/lucide.css">
+  <style>
+    .dialog-close { position: absolute; top: .5rem; right: .5rem; background: transparent; border: 0; }
+    dialog h2, .record-heading-row { padding-right: 2.5rem; }
+    .record-heading-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem .75rem; }
+    .record-heading-row h2 { padding-right: 0; }
+    #record-list { color: #495d53; }
+    .note-paper { margin-block: 1rem; padding: .8rem 1rem; background: #f5f2e8; border-left: 3px solid #a58b56; }
+    .note-paper p { white-space: pre-wrap; }
+    .study.card { padding-inline: 1rem; border-left: .35rem solid var(--list-color, transparent); }
+    .study.card.planned { background: #fff; border-radius: .75rem; box-shadow: inset 0 0 0 1px var(--border); }
+    .study.card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    .study h2, .study h3, .study p { grid-column: 1; }
+    .study .row { grid-column: 2; grid-row: 1 / span 3; }
+    .study h2 { font-size: 1rem; }
+    .history-tools { position: relative; display: flex; gap: .25rem; }
+    .history-tools button, .icon { padding-inline: .65rem; }
+    #filters { padding-bottom: .5rem; }
+    #records { display: grid; gap: .45rem; border-top: 1px solid var(--border); padding-top: .65rem; }
+    .record-link { display: flex; justify-content: space-between; align-items: center; gap: .75rem; width: 100%; text-align: left; overflow-wrap: anywhere; border: 1px solid var(--border); border-left: .3rem solid var(--list-color, var(--border)); }
+    #record-details p { margin-block: .45rem; overflow-wrap: anywhere; }
+    :root {
+      font: 100%/1.55 system-ui, sans-serif;
+      color: #172b25;
+      background: #fafbf8;
+      --accent: #165944;
+      --muted: #495d53;
+      --border: #c9d4cc;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { background: #fff; border-bottom: 1px solid var(--border); }
+    .wrap { width: min(100% - 2rem, 52rem); margin-inline: auto; }
+    .bar, .row { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem 1rem; }
+    .bar { justify-content: space-between; padding-block: .75rem; }
+    nav { display: flex; flex-wrap: wrap; gap: .5rem; }
+    main { padding-block: 1.25rem 3rem; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 1.15rem; }
+    h2 { font-size: 1.35rem; }
+    h3 { font-size: clamp(1.55rem, 5vw, 2.35rem); line-height: 1.2; overflow-wrap: anywhere; }
+    .muted, small { color: var(--muted); }
+    .preview { margin-bottom: 1.25rem; }
+    .preview label { font-weight: 650; }
+    .card { padding-block: 1rem; }
+    .study { display: grid; gap: .65rem; }
+    .study .row { margin-top: .35rem; }
+    .history { margin-top: 1.75rem; }
+    .history > .row { justify-content: space-between; margin-bottom: .65rem; }
+    button, select, input, textarea {
+      font: inherit; color: inherit; min-height: 3rem; max-width: 100%;
+      border: 1px solid #70857a; border-radius: .55rem; padding: .55rem .8rem; background: #fff;
+    }
+    button, summary, select { cursor: pointer; }
+    button:disabled { cursor: default; color: var(--muted); background: #eef2ef; }
+    button.primary { color: #fff; background: var(--accent); border-color: var(--accent); font-weight: 650; }
+    button.nav { border-color: transparent; }
+    button[aria-current] { color: var(--accent); box-shadow: inset 0 -2px var(--accent); border-radius: 0; }
+    :focus-visible { outline: 3px solid #784917; outline-offset: 3px; }
+    details { border-top: 1px solid var(--border); }
+    summary { padding: .85rem .15rem; min-height: 3rem; }
+    summary small { display: block; padding-left: 1.1rem; }
+    .record { padding: 0 1.1rem 1rem; display: grid; gap: .5rem; }
+    .filter-grid { display: grid; gap: .5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .5rem 0; }
+    .filter-grid > * { min-width: 0; width: 100%; }
+    #query { grid-column: 1 / -1; }
+    label.field { display: grid; gap: .2rem; }
+    [hidden] { display: none !important; }
+    dialog.card { background: #fafbf8; border: 0; border-radius: .5rem; padding: 1.25rem; }
+    dialog { color: inherit; width: min(30rem, 100% - 2rem); max-height: 90vh; }
+    dialog::backdrop { background: #172b2580; }
+    dialog form { display: grid; gap: .8rem; }
+    #feedback:not(:empty) { margin-top: .65rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <h1>Estudo Rotativo</h1>
+      <nav aria-label="Navegação principal">
+        <button class="nav" aria-current="page" data-page="home">Início</button>
+        <button class="nav" data-page="lists">Listas</button>
+        <button class="nav" data-page="help">Ajuda</button>
+        <button class="nav" disabled title="Perfil indisponível neste esboço">Perfil</button>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="row preview">
+      <label for="scenario">Cenário do esboço</label>
+      <select id="scenario">
+        <option value="planned">Próxima sessão</option>
+        <option value="empty">Primeiro acesso</option>
+        <option value="active">Sessão em andamento</option>
+      </select>
+    </div>
+    <section id="home" aria-label="Início">
+      <section class="card study" aria-labelledby="study-label">
+        <h2 id="study-label"></h2>
+        <h3 id="study-title"></h3>
+        <div class="row">
+          <button id="session-action" class="primary icon"></button>
+          <button class="primary" id="lists-action">Configurar uma lista</button>
+        </div>
+      </section>
+      <p id="feedback" role="status"></p>
+      <section class="card history" aria-labelledby="history-title">
+        <div class="row">
+          <h2 id="history-title">Histórico</h2>
+          <div class="history-tools">
+            <button id="filter-toggle" aria-label="Filtrar histórico" aria-controls="filters" aria-expanded="false" title="Filtrar histórico"><i class="icon-list-filter" aria-hidden="true"></i></button>
+            <button id="clear" aria-label="Limpar filtros" title="Limpar filtros" hidden><i class="icon-eraser" aria-hidden="true"></i></button>
+          </div>
+        </div>
+        <div id="filters" hidden>
+          <div class="filter-grid">
+            <input id="query" type="search" aria-label="Tópico" placeholder="Tópico">
+            <select id="subject" aria-label="Disciplina"><option value="">Disciplina</option><option>Redes de Internet</option><option>Português</option><option>Matemática</option></select>
+            <input id="date" type="date" aria-label="Data de início">
+          </div>
+        </div>
+        <p id="history-status" class="muted" role="status"></p>
+        <div id="records"></div>
+      </section>
+    </section>
+    <section id="lists" class="card" hidden>
+      <h2>Listas</h2>
+      <p id="list-description" class="muted"></p>
+      <ol id="list-order"></ol>
+      <button class="primary" id="example-list">Usar lista de exemplo</button>
+    </section>
+    <section id="help" class="card" hidden>
+      <h2>Tutorial</h2>
+      <ol>
+        <li>Em Listas, cadastre ou reutilize disciplinas. Revise a ordem sugerida e confirme.</li>
+        <li>No Início, selecione <strong>Iniciar sessão</strong>, escolha o formato e informe um tópico.</li>
+        <li>Abra a sessão em andamento para escolher o tipo, revisar o horário e acrescentar notas.</li>
+        <li>No Histórico, filtre pelo tópico e abra o registro para ler as notas.</li>
+      </ol>
+    </section>
+  </main>
+  <dialog id="session" class="card" aria-labelledby="session-heading">
+    <form>
+      <button type="button" class="dialog-close" id="cancel" aria-label="Fechar janela" title="Fechar janela"><i class="icon-x" aria-hidden="true"></i></button>
+      <h2 id="session-heading"></h2>
+      <label id="discipline-field" class="field">Disciplina<input id="discipline" list="disciplines" required aria-describedby="discipline-status"></label>
+      <datalist id="disciplines"></datalist>
+      <p id="discipline-status" class="muted" role="status"></p>
+      <label class="field">Tópico<input id="topic" required></label>
+      <label class="field">Tipo<select id="session-kind"><option value="">Selecionar</option><option>Teórica</option><option>Prática</option></select></label>
+      <label id="notes-field" class="field">Notas<textarea id="notes" maxlength="500" rows="3"></textarea></label>
+      <div class="row">
+        <button class="primary" id="save"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="record-details" class="card" aria-labelledby="record-heading">
+    <form method="dialog"><button class="dialog-close" aria-label="Fechar detalhes" title="Fechar detalhes"><i class="icon-x" aria-hidden="true"></i></button></form>
+    <div class="record-heading-row">
+      <h2 id="record-heading"></h2>
+      <span id="record-list"></span>
+    </div>
+    <p id="record-meta"></p>
+    <div class="note-paper"><strong>Notas</strong><p id="record-note"></p></div>
+    <p id="record-interval"></p>
+  </dialog>
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const disciplines = ['Redes de Internet', 'Português', 'Matemática'];
+    const sampleRecords = [
+      { topic: 'Modelo OSI', subject: disciplines[0], kind: 'Teórica', date: '2026-12-02', start: '19:00', end: '19:30', duration: 30, notes: 'Retomar na camada de transporte e comparar TCP com UDP.' },
+      { topic: 'Concordância verbal', subject: disciplines[1], kind: 'Prática', date: '2026-12-01', start: '18:00', end: '18:25', duration: 25, notes: 'Rever os exercícios sobre sujeito composto.' },
+      { topic: 'Conversação em inglês', subject: '', kind: 'Prática', date: '2026-11-30', start: '17:00', end: '17:15', duration: 15, notes: 'Praticar perguntas sobre rotina.' }
+    ];
+    const filters = ['query', 'subject', 'date'];
+    const lists = {
+      planned: { name: 'Vestibular', color: '#165944' },
+      active: { name: 'Revisão semanal', color: '#604286' }
+    };
+    let records, draft, hasList, next, selectedList;
+    function findDiscipline() {
+      const input = normalize(byId('discipline').value.trim());
+      return hasList ? disciplines.find((name) => normalize(name) === input) : undefined;
+    }
+
+    function showPage(page) {
+      for (const name of ['home', 'lists', 'help']) byId(name).hidden = page !== name;
+      document.querySelectorAll('[data-page]').forEach((button) => {
+        if (button.dataset.page === page) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      });
+    }
+
+    function normalize(value) {
+      return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+    }
+
+    function renderHistory() {
+      const query = normalize(byId('query').value.trim());
+      const matches = records.filter((record) =>
+        normalize(record.topic).includes(query) &&
+        ['subject', 'date'].every((key) => !byId(key).value || record[key] === byId(key).value)
+      );
+      byId('records').replaceChildren(...matches.map((record) => {
+        const button = document.createElement('button');
+        button.className = 'record-link';
+        const list = lists[record.list];
+        if (list) button.style.setProperty('--list-color', list.color);
+        button.setAttribute('aria-label', 'Ver detalhes de ' + record.topic);
+        const title = document.createElement('strong');
+        const arrow = document.createElement('span');
+        title.textContent = record.topic;
+        arrow.className = 'icon-arrow-up-right';
+        arrow.setAttribute('aria-hidden', 'true');
+        button.append(title, arrow);
+        button.addEventListener('click', () => {
+          byId('record-heading').textContent = record.topic;
+          byId('record-list').textContent = list?.name || '';
+          byId('record-meta').textContent = [record.subject || record.freeDiscipline, record.kind].filter(Boolean).join(' · ');
+          byId('record-interval').textContent = record.date.split('-').reverse().join('/') + ' · ' + record.start + '–' + record.end + ' · ' + record.duration + ' min';
+          byId('record-note').textContent = record.notes || 'Sem notas.';
+          byId('record-details').showModal();
+        });
+        return button;
+      }));
+      byId('history-status').textContent = matches.length ? '' : records.length ? 'Nenhuma sessão corresponde aos filtros.' : 'Suas sessões concluídas aparecerão aqui.';
+      byId('filter-toggle').hidden = !records.length;
+      byId('clear').hidden = !filters.some((id) => byId(id).value.trim());
+    }
+
+    function render() {
+      const subject = disciplines[next];
+      const marker = (draft ? draft.subject : hasList) ? selectedList : null;
+      const study = byId('study-label').parentElement;
+      study.style.setProperty('--list-color', marker?.color || 'transparent');
+      study.classList.toggle('planned', hasList && !draft);
+      study.setAttribute('aria-label', marker ? 'Lista ' + marker.name : 'Sessão');
+      study.removeAttribute('aria-labelledby');
+      byId('study-label').textContent = draft ? 'Sessão em andamento' : hasList ? 'Sessão planejada' : 'Primeiro acesso';
+      byId('study-title').textContent = draft ? draft.topic : hasList ? subject : 'Nenhuma lista configurada';
+      const action = byId('session-action');
+      const actionLabel = draft ? 'Editar ou encerrar sessão' : 'Iniciar sessão';
+      const actionIcon = document.createElement('i');
+      actionIcon.className = draft ? 'icon-square' : 'icon-play';
+      actionIcon.setAttribute('aria-hidden', 'true');
+      action.replaceChildren(actionIcon);
+      action.hidden = !hasList && !draft;
+      action.setAttribute('aria-label', actionLabel);
+      action.title = actionLabel;
+      byId('lists-action').hidden = hasList || Boolean(draft);
+      byId('list-description').textContent = (selectedList?.name || 'Nenhuma lista cadastrada.') +
+        (draft ?  ' · Encerre a sessão para alterar ou trocar de lista.' : '');
+      byId('example-list').hidden = hasList;
+      byId('list-order').replaceChildren(...(hasList ? disciplines.map((name, index) => {
+        const item = document.createElement('li');
+        item.textContent = name + (index === next ? ' · Próxima' : '');
+        return item;
+      }) : []));
+      renderHistory();
+    }
+
+    function resetFilters() {
+      for (const id of filters) byId(id).value = '';
+    }
+
+    function loadScenario() {
+      const scenario = byId('scenario').value;
+      selectedList = lists[scenario];
+      hasList = Boolean(selectedList);
+      next = 2;
+      records = hasList ? sampleRecords.map((record, index) => ({
+        ...record,
+        list: record.subject ? (index === 0 ? 'planned' : 'active') : ''
+      })) : [];
+      draft = scenario === 'active' ? { topic: 'Funções do primeiro grau', subject: disciplines[next], kind: '', start: '14:10' } : null;
+      byId('feedback').textContent = '';
+      showFilters(false);
+      resetFilters();
+      showPage('home');
+      render();
+    }
+
+    function suggestKind() {
+      const discipline = findDiscipline();
+      const last = discipline && records.find((record) => record.subject === discipline);
+      byId('session-kind').value = last ? (last.kind === 'Teórica' ? 'Prática' : 'Teórica') : '';
+      const typed = byId('discipline').value.trim();
+      byId('discipline-status').textContent = typed && !discipline ? 'Esta sessão será registrada como avulsa.' : '';
+    }
+
+    function showFilters(open) {
+      byId('filters').hidden = !open;
+      byId('filter-toggle').setAttribute('aria-expanded', String(open));
+    }
+
+    function openSession() {
+      byId('session-heading').textContent = draft ? 'Concluir sessão' : 'Iniciar sessão';
+      byId('save').textContent = draft ? 'Salvar conclusão' : 'Começar estudo';
+      byId('discipline-field').hidden = Boolean(draft);
+      byId('discipline').required = !draft;
+      byId('discipline').value = draft ? '' : hasList ? disciplines[next] : '';
+      byId('discipline-status').textContent = '';
+      byId('disciplines').replaceChildren(...[...(hasList ? disciplines : []), 'Avulsa'].map((name) => {
+        const item = document.createElement('option');
+        item.value = name;
+        return item;
+      }));
+      byId('notes-field').hidden = !draft;
+      byId('notes').value = draft?.notes || '';
+      byId('topic').value = draft?.topic || '';
+      byId('topic').readOnly = Boolean(draft);
+      byId('session-kind').required = Boolean(draft);
+      if (draft) byId('session-kind').value = draft.kind;
+      else suggestKind();
+      byId('session').showModal();
+    }
+
+    byId('session').querySelector('form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const kind = byId('session-kind').value;
+      if (draft) {
+        const [hour, minute] = draft.start.split(':').map(Number);
+        const end = new Date(2026, 11, 3, hour, minute + 25).toTimeString().slice(0, 5);
+        const list = draft.subject ? Object.keys(lists).find((key) => lists[key] === selectedList) : '';
+        records.unshift({ ...draft, list, kind, date: '2026-12-03', end, duration: 25, notes: byId('notes').value });
+        if (draft.subject === disciplines[next]) next = (next + 1) % disciplines.length;
+        draft = null;
+        byId('feedback').textContent = 'Sessão concluída.';
+        resetFilters();
+      } else {
+        const topic = byId('topic').value.trim();
+        if (!topic) { byId('topic').value = ''; byId('topic').reportValidity(); return; }
+        const typed = byId('discipline').value.trim();
+        if (!typed) { byId('discipline').value = ''; byId('discipline').reportValidity(); return; }
+        const subject = findDiscipline() || '';
+        const freeDiscipline = !subject && normalize(typed) !== 'avulsa' ? typed : '';
+        draft = { topic, subject, freeDiscipline, kind, start: '14:10' };
+        byId('feedback').textContent = 'Sessão iniciada.';
+      }
+      render();
+      byId('session').close();
+      byId('session-action').focus();
+    });
+
+    document.querySelectorAll('[data-page]').forEach((button) => button.addEventListener('click', () => showPage(button.dataset.page)));
+    byId('lists-action').addEventListener('click', () => {
+      showPage('lists');
+      document.querySelector('[data-page="lists"]').focus();
+    });
+    byId('scenario').addEventListener('change', loadScenario);
+    byId('example-list').addEventListener('click', () => {
+      selectedList = lists.planned;
+      hasList = true;
+      next = 0;
+      render();
+      showPage('home');
+      byId('session-action').focus();
+    });
+    byId('session-action').addEventListener('click', openSession);
+    byId('discipline').addEventListener('input', suggestKind);
+    byId('filter-toggle').addEventListener('click', () => showFilters(byId('filters').hidden));
+    byId('session').addEventListener('cancel', (event) => {
+      if (draft) event.preventDefault();
+    });
+    byId('cancel').addEventListener('click', () => {
+      if (draft) {
+        draft.notes = byId('notes').value;
+        draft.kind = byId('session-kind').value;
+      }
+      byId('session').close();
+    });
+    for (const id of filters) byId(id).addEventListener('input', renderHistory);
+    byId('clear').addEventListener('click', () => {
+      resetFilters();
+      renderHistory();
+      byId('filter-toggle').focus();
+    });
+    loadScenario();
+  </script>
+</body>
+</html>

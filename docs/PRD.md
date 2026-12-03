@@ -1,10 +1,10 @@
 # Product Record Decision (PRD)
 
 **Projeto:** App Estudo Rotativo\
-**Versão:** 0.19\
-**Estado:** Aprovado para planejamento do MVP\
+**Versão:** 0.20\
+**Estado:** Revisão de escopo para validação\
 **Data:** 03/12/2026\
-**BRD de referência:** [BRD 0.16, com escopo confirmado por Asher em 02/12/2026](BRD.md)\
+**BRD de referência:** [BRD 0.17](BRD.md), revisão do escopo aprovado na versão 0.16\
 **Fontes:** BRD aprovado e decisões sobre plataforma e autonomia técnica registradas na conversa do projeto.
 
 ## 1. O que o sistema deve fazer
@@ -49,7 +49,7 @@ A versão Android para a Play Store e a implantação residencial na LAN ficam p
 
 - **Fase** — MVP.
 - **Origem** — FL-002, RN-002, RN-011.
-- **Regras** — Na tela inicial, abaixo da próxima sessão, mostrar concluídas de todas as listas e avulsas. Exibir tópico, tipo e disciplina quando houver. No detalhe, mostrar notas, datas, horários e duração. Combinar filtros por disciplina estudada, tópico, tipo e data específica de início. Ordenar por registro mais recente por padrão e oferecer ordenação pela data de início do estudo mais recente ou pela maior duração primeiro. Em empate nas ordenações alternativas, aplicar a ordem por cadastro. O filtro de tópico busca um trecho e ignora diferenças de maiúsculas e acentos.
+- **Regras** — Na tela inicial, abaixo da próxima sessão, mostrar concluídas de todas as listas e avulsas. Exibir tópico e destaque da lista quando houver. No detalhe, mostrar disciplina quando houver, tipo, notas, datas, horários e duração. Combinar filtros por tópico, disciplina estudada e data específica de início. Mostrar do cadastro mais recente ao mais antigo. A ordenação selecionável por data de início ou duração fica para evolução, com desempate pela ordem de cadastro. O filtro de tópico busca um trecho e ignora diferenças de maiúsculas e acentos.
 - **Aceite** — Uma sessão iniciada às 23h50 e encerrada às 00h20 aparece apenas ao filtrar pelo dia em que começou. Verificar a consulta de uma sessão teórica de Redes de Internet sobre Modelo OSI com notas e duração de 30 minutos. No pós-MVP, confirmar que a ordem padrão e a sugestão de tipo usam o instante de cadastro do aparelho mesmo se as sessões sincronizarem em ordem inversa, com desempate estável pelo ID. Por exemplo, buscar LOGICA encontra Introdução à lógica.
 
 #### RF-006 — Tutorial
@@ -191,7 +191,7 @@ O projeto parte do zero, sem equipe, stack ou infraestrutura preexistente e sem 
 | Entrega | Dependência | Verificação principal |
 | --- | --- | --- |
 | E1 — Base da PWA, listas e rotação | Stack local e origem de implantação | RF-001, RF-002 e validação inicial de RF-007/RF-010. Gravar um registro, reabrir offline e preservar o registro após atualizar. Testes unitários da distribuição circular, preservação e remoção do pendente, fechamento do ciclo e listas independentes. |
-| E2 — Registro e histórico offline | E1 | RF-003 a RF-005 e RF-007. Testes de transação, edição de intervalo, nota no limite e acima do limite, persistência após fechamento, combinação de filtros e ordenações. |
+| E2 — Registro e histórico offline | E1 | RF-003 a RF-005 e RF-007. Testes de transação, edição de intervalo, nota no limite e acima do limite, persistência após fechamento, combinação de filtros e ordem por cadastro mais recente. |
 | E3 — Tutorial e qualificação do MVP | E2 | RF-006 e verificação ponta a ponta de RF-001 a RF-007 e RF-010, incluindo atualização da PWA e preservação de dados locais. |
 | E4 — Conta, sincronização e recuperação (pós-MVP) | MVP, elegibilidade da conta e migração validadas | RF-008 e RF-009. Testar vínculo com conta nova e existente, dois aparelhos, reenvio, conflitos, isolamento e restauração. |
 
@@ -201,6 +201,8 @@ O projeto parte do zero, sem equipe, stack ou infraestrutura preexistente e sem 
 - **Operação.** No MVP, verificar falhas de gravação e atualização sem coletar conteúdo de estudo. No pós-MVP, monitorar erros de sincronização, fila pendente, conflitos, falhas de backup e restauração e compatibilidade de versões. Definir responsáveis, retenção de cópias operacionais, perda tolerável de dados e tempo esperado de recuperação. Orçar hospedagem, banco, autenticação e backups quando houver volume e política de retenção definidos.
 
 ## 4. Revisão e aprovação
+
+**Revisão 0.20.** Atualiza RF-005 e E2 para refletir a revisão do histórico. A revisão consolidada aguarda validação.
 
 ### Pendências por fase
 

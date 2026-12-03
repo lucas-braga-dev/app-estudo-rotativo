@@ -1,8 +1,8 @@
 # Business Record Decision (BRD)
 
 **Projeto:** App Estudo Rotativo (nome de trabalho)\
-**Versão:** 0.16\
-**Estado:** Aprovado\
+**Versão:** 0.17\
+**Estado:** Revisão de escopo para validação\
 **Data:** 02/12/2026\
 **Revisão de escopo:** Incorpora o recorte de lançamento confirmado por Asher em 02/12/2026.
 **Fontes:** Entrevista de negócio e respostas de Asher à validação da versão 0.13, de 01/12/2026.
@@ -47,8 +47,8 @@ Estudantes de qualquer idade precisam saber o que estudar a seguir e recuperar o
 ### FL-002 — Consultar registros para retomar o estudo
 
 - **RN-002 — Histórico geral:** A tela inicial reúne sessões de todas as listas e avulsas abaixo da próxima sessão. O resumo mostra tópico, tipo e disciplina quando houver. Ao abrir um item, o estudante vê também as notas. O registro completo inclui datas, horários e duração.
-- **Filtros e aceite.** O estudante pode combinar disciplina, tópico, tipo e data específica. Por exemplo, encontra uma sessão teórica de Redes de Internet sobre Modelo OSI e acessa suas notas e a duração de 30 minutos.
-- **RN-011 — Ordenação do histórico:** O padrão mostra as sessões cadastradas mais recentemente primeiro. O estudante também pode ordenar por data de estudo ou duração.
+- **Filtros e aceite.** O estudante pode combinar tópico, disciplina estudada e data de início. Por exemplo, encontra uma sessão de Redes de Internet sobre Modelo OSI e acessa seu tipo, notas e duração de 30 minutos.
+- **RN-011 — Ordenação do histórico:** No MVP, mostrar as sessões cadastradas mais recentemente primeiro. A ordenação selecionável por data de estudo ou duração fica para evolução.
 
 ### FL-003 — Identificar o próximo estudo
 
@@ -85,6 +85,8 @@ Estudantes de qualquer idade precisam saber o que estudar a seguir e recuperar o
 - **RQ-004 — Preservação em atualizações:** Atualizar a ferramenta preserva listas, rotação, sessões, notas e rascunhos. No pós-MVP, vincular uma conta preserva os dados locais e permite sincronizar os registros existentes.
 
 ## 4. Revisão e aprovação
+
+- **Revisão 0.17.** Simplifica os filtros do histórico e adia a ordenação selecionável. A revisão consolidada aguarda validação.
 
 - **Histórico.** As versões 0.1 a 0.13 consolidaram a entrevista sobre listas, sessões, histórico e disponibilidade dos dados. A revisão da 0.13 trouxe ajustes incorporados na 0.14, incluindo glossário e filtro futuro. A 0.15 confirmou a sugestão de tipo pela ordem de cadastro e o compartilhamento de disciplinas.
 - **Aprovação:** Asher aprovou a versão 0.15 em 01/12/2026, na conversa do projeto, como base para o PRD.
