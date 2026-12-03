@@ -1,0 +1,73 @@
+import Dexie, { type Table } from 'dexie';
+import type {
+  Discipline,
+  ListItem,
+  Preference,
+  StudyList,
+  StudySession,
+} from '../domain/models';
+
+export const DATABASE_NAME = 'estudo-rotativo';
+
+export const versionOneStores = {
+  disciplines: '&id, name, createdAt',
+  studyLists: '&id, createdAt',
+  listItems: '&id, listId, disciplineId, [listId+position]',
+  sessions: '&id, status, disciplineId, listId, registeredAt, startedAt',
+};
+
+export class EstudoRotativoDatabase extends Dexie {
+  disciplines!: Table<Discipline, string>;
+  studyLists!: Table<StudyList, string>;
+  listItems!: Table<ListItem, string>;
+  sessions!: Table<StudySession, string>;
+  preferences!: Table<Preference, string>;
+
+  constructor(name = DATABASE_NAME) {
+    super(name);
+
+    this.version(1).stores(versionOneStores);
+    this.version(2).stores({
+      ...versionOneStores,
+      preferences: '&key',
+    });
+  }
+}
+
+export const database = new EstudoRotativoDatabase();
+
+export function buildSmokeSession(now = Date.now(), id = crypto.randomUUID()): StudySession {
+  const endedAt = new Date(now);
+  const startedAt = new Date(now - 5 * 60 * 1000);
+
+  return {
+    id,
+    status: 'concluida',
+    topic: 'Registro fictício de verificação',
+    type: 'teorica',
+    startedAt: startedAt.toISOString(),
+    startOffset: startedAt.getTimezoneOffset(),
+    endedAt: endedAt.toISOString(),
+    endOffset: endedAt.getTimezoneOffset(),
+    notes: 'Registro local usado para validar a base da PWA.',
+    registeredAt: now,
+    listId: null,
+    disciplineId: null,
+    freeDiscipline: null,
+  };
+}
+
+export async function createSmokeSession(
+  target: EstudoRotativoDatabase,
+  now = Date.now(),
+): Promise<StudySession> {
+  const session = buildSmokeSession(now);
+  await target.sessions.add(session);
+  return session;
+}
+
+export async function listSessions(
+  target: EstudoRotativoDatabase,
+): Promise<StudySession[]> {
+  return target.sessions.orderBy('registeredAt').reverse().toArray();
+}

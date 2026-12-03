@@ -1,0 +1,99 @@
+import Dexie from 'dexie';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  buildSmokeSession,
+  createSmokeSession,
+  EstudoRotativoDatabase,
+  listSessions,
+  versionOneStores,
+} from './database';
+
+const databaseNames = new Set<string>();
+
+function testName(name: string) {
+  const fullName = `estudo-rotativo-test-${name}-${crypto.randomUUID()}`;
+  databaseNames.add(fullName);
+  return fullName;
+}
+
+async function openLegacyDatabase(name: string) {
+  const legacy = new Dexie(name);
+  legacy.version(1).stores(versionOneStores);
+  await legacy.open();
+  return legacy;
+}
+
+afterEach(async () => {
+  await Promise.all([...databaseNames].map((name) => Dexie.delete(name)));
+  databaseNames.clear();
+});
+
+describe('armazenamento local', () => {
+  it('recupera um registro com o mesmo ID após fechar e reabrir o banco', async () => {
+    const name = testName('reabertura');
+    const firstConnection = new EstudoRotativoDatabase(name);
+    const saved = await createSmokeSession(firstConnection, Date.UTC(2026, 11, 3, 12));
+    firstConnection.close();
+
+    const secondConnection = new EstudoRotativoDatabase(name);
+    const restored = await listSessions(secondConnection);
+
+    expect(restored).toEqual([saved]);
+    expect(restored[0].id).toBe(saved.id);
+    expect(secondConnection.verno).toBe(2);
+    secondConnection.close();
+  });
+
+  it('migra da versão 1 para a 2 sem alterar o registro existente', async () => {
+    const name = testName('migracao');
+    const legacy = await openLegacyDatabase(name);
+    const saved = buildSmokeSession(Date.UTC(2026, 11, 3, 12));
+    await legacy.table('sessions').add(saved);
+    legacy.close();
+
+    const migrated = new EstudoRotativoDatabase(name);
+    await migrated.open();
+
+    expect(migrated.verno).toBe(2);
+    expect(await migrated.sessions.get(saved.id)).toEqual(saved);
+    expect(await migrated.preferences.count()).toBe(0);
+    migrated.close();
+  });
+
+  it('mantém a base da versão 1 legível quando a migração falha', async () => {
+    const name = testName('falha-migracao');
+    const legacy = await openLegacyDatabase(name);
+    const saved = buildSmokeSession(Date.UTC(2026, 11, 3, 12));
+    await legacy.table('sessions').add(saved);
+    legacy.close();
+
+    const failingMigration = new Dexie(name);
+    failingMigration.version(1).stores(versionOneStores);
+    failingMigration
+      .version(2)
+      .stores({ ...versionOneStores, preferences: '&key' })
+      .upgrade(() => {
+        throw new Error('Falha simulada durante a migração');
+      });
+
+    await expect(failingMigration.open()).rejects.toThrow('Falha simulada durante a migração');
+    failingMigration.close();
+
+    const preserved = await openLegacyDatabase(name);
+    expect(preserved.verno).toBe(1);
+    expect(await preserved.table('sessions').get(saved.id)).toEqual(saved);
+    preserved.close();
+  });
+
+  it('gera IDs estáveis e distintos sem depender dos horários da sessão', () => {
+    const now = Date.UTC(2026, 11, 3, 12);
+    const first = buildSmokeSession(now);
+    const second = buildSmokeSession(now);
+
+    expect(first.id).not.toBe(second.id);
+    expect(first.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(first.registeredAt).toBe(now);
+    expect(first.startedAt).toBe('2026-12-03T11:55:00.000Z');
+    expect(first.endedAt).toBe('2026-12-03T12:00:00.000Z');
+  });
+});
