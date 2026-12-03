@@ -1,8 +1,8 @@
 # Business Record Decision (BRD)
 
 **Projeto:** App Estudo Rotativo (nome de trabalho)\
-**Versão:** 0.17\
-**Estado:** Revisão de escopo para validação\
+**Versão:** 0.18\
+**Estado:** Aprovado\
 **Data:** 02/12/2026\
 **Revisão de escopo:** Incorpora o recorte de lançamento confirmado por Asher em 02/12/2026.
 **Fontes:** Entrevista de negócio e respostas de Asher à validação da versão 0.13, de 01/12/2026.
@@ -24,8 +24,8 @@ Estudantes de qualquer idade precisam saber o que estudar a seguir e recuperar o
 
 - **Disciplina:** Área de estudo compartilhada entre listas, como Matemática, classificada no cadastro como Humanas ou Exatas.
 - **Lista de estudo:** Sequência de disciplinas com ponto de rotação próprio.
-- **Rotação:** Avanço sequencial na lista após concluir uma sessão planejada, com retorno ao primeiro item após o último.
-- **Sessão:** Período de estudo registrado com tópico, início, término e tipo. A sessão planejada tem disciplina e lista de origem. A avulsa é independente de ambas.
+- **Rotação:** Avanço sequencial na lista ao concluir a disciplina pendente, com retorno ao primeiro item após o último.
+- **Sessão:** Período de estudo registrado com tópico, início, término e tipo. A sessão vinculada tem disciplina e lista de origem e pode ocorrer na vez da disciplina ou fora dela. A sessão avulsa é registrada no histórico geral sem vínculo com disciplina ou lista.
 - **Rascunho:** Registro de uma sessão iniciada e ainda em andamento.
 - **Tópico:** Título ou assunto obrigatório da sessão, como Modelo OSI em Redes de Internet. Pode ser reutilizado nas sessões da mesma disciplina.
 - **Tipo:** Classificação teórica ou prática conforme o objetivo da sessão.
@@ -46,23 +46,23 @@ Estudantes de qualquer idade precisam saber o que estudar a seguir e recuperar o
 
 ### FL-002 — Consultar registros para retomar o estudo
 
-- **RN-002 — Histórico geral:** A tela inicial reúne sessões de todas as listas e avulsas abaixo da próxima sessão. O resumo mostra tópico, tipo e disciplina quando houver. Ao abrir um item, o estudante vê também as notas. O registro completo inclui datas, horários e duração.
+- **RN-002 — Histórico geral:** A tela inicial reúne sessões de todas as listas e avulsas abaixo da próxima sessão. Cada cartão mostra o tópico e o destaque visual correspondente. Ao abrir um item, o estudante vê o tipo, a disciplina ou o nome livre quando houver, as notas, as datas, os horários e a duração.
 - **Filtros e aceite.** O estudante pode combinar tópico, disciplina estudada e data de início. Por exemplo, encontra uma sessão de Redes de Internet sobre Modelo OSI e acessa seu tipo, notas e duração de 30 minutos.
 - **RN-011 — Ordenação do histórico:** No MVP, mostrar as sessões cadastradas mais recentemente primeiro. A ordenação selecionável por data de estudo ou duração fica para evolução.
 
 ### FL-003 — Identificar o próximo estudo
 
-- **Criação e seleção.** No primeiro acesso, o estudante cadastra as disciplinas em qualquer ordem, classificando cada uma como Humanas ou Exatas. Ao finalizar, revisa a ordem sugerida, pode ajustá-la manualmente e confirma a lista. A tela inicial dá acesso direto à primeira sessão planejada. O estudante pode criar, selecionar e retomar outras listas.
-- **RN-003 — Sequência da lista:** A ordem configurada determina a próxima sessão. Ao concluir uma sessão planejada, a rotação avança para o próximo item, inclusive se o registro se referir a um estudo passado. Após o último, volta ao primeiro.
-- **RN-004 — Sessão avulsa:** O estudante pode iniciar uma sessão avulsa pelo mesmo acesso usado para iniciar uma sessão planejada, inclusive quando ainda não criou uma lista ou quando a lista está vazia. A sessão fica sem vínculo com disciplina ou lista e aparece no histórico geral. Ao concluí-la, a próxima sessão planejada permanece pendente, quando houver.
+- **Criação e seleção.** No primeiro acesso, o tutorial é obrigatório. Para chegar ao Início, o estudante confirma uma lista ativa com ao menos uma disciplina, classificada como Humanas ou Exatas. Pode cadastrar várias, revisar a ordem sugerida e ajustá-la antes de confirmar. O Início indica a primeira disciplina. Depois, o estudante pode criar, selecionar e retomar outras listas.
+- **RN-003 — Sequência da lista:** A ordem configurada determina a próxima sessão. Concluir uma sessão da disciplina pendente avança para o próximo item, inclusive em um registro de estudo passado. Após o último, volta ao primeiro. Se estudar outra disciplina da lista ativa, a sessão é registrada nessa lista e o item pendente é preservado.
+- **RN-004 — Sessão avulsa:** A sessão avulsa fica disponível depois da conclusão do tutorial, desde que haja uma lista ativa, inclusive se ela estiver vazia. O estudante pode escolher Avulsa ou digitar o nome de uma disciplina fora da lista ativa. O nome livre fica no registro do histórico, sem cadastrar ou vincular uma disciplina nem vincular o registro à rotação da lista. A conclusão preserva o item pendente, quando houver.
 - **RN-007 — Retomada da lista:** Ao trocar de lista ou reordenar uma lista, o estudante mantém o item que estava pendente. Pode escolher voltar ao primeiro item da ordem atual.
 - **RN-008 — Organização da lista:** O app distribui Humanas e Exatas para evitar, quando possível, longas sequências da mesma categoria, considerando também a passagem do último item para o primeiro. Dentro de cada categoria, a sugestão mantém a ordem de cadastro das disciplinas. Quando houver apenas uma disciplina de uma categoria, o app pode posicioná-la no meio da lista sugerida. A ordem confirmada pelo estudante determina a próxima disciplina.
 - **Critério de aceite da ordenação:** Com sete disciplinas de Humanas e três de Exatas, os três trechos de Humanas no ciclo têm tamanhos 2, 2 e 3.
-- **RN-014 — Sugestão de tipo:** Quando a disciplina planejada tem sessões concluídas, o app sugere o tipo oposto ao da última sessão concluída pela ordem de registro. O estudante pode manter a sugestão ou escolher outro tipo. Na primeira sessão da disciplina, ele escolhe o tipo.
+- **RN-014 — Sugestão de tipo:** Ao iniciar uma sessão vinculada, o app sugere o tipo oposto ao da última sessão concluída da disciplina pela ordem de registro, incluindo estudos fora da vez. O estudante pode manter a sugestão ou escolher outro tipo. Na primeira sessão da disciplina, ele escolhe o tipo.
 - **RN-017 — Reutilização entre listas:** O estudante pode incluir uma disciplina já cadastrada em qualquer lista. As listas compartilham a disciplina, seus tópicos reutilizáveis e o histórico que fundamenta a sugestão de tipo. A rotação é controlada por lista.
 - **Critério de aceite da sugestão e do compartilhamento:** Se a última sessão cadastrada de Matemática foi prática em outra lista, a próxima sessão planejada de Matemática sugere teoria. O estudante pode trocar para prática e reutilizar um tópico da outra lista.
-- **Requisito de orientação:** O app oferece um tutorial para criar e configurar uma lista, iniciar e encerrar uma sessão e consultar as notas.
-- **Critério de aceite da rotação:** Dada uma lista na ordem Redes, Português e Matemática, ao concluir Redes o app indica Português. Se o estudante fizer uma sessão avulsa com o tópico Conversação em inglês, Português continua como próxima. Ao concluir Matemática na sequência planejada, o app volta a indicar Redes.
+- **Requisito de orientação:** O tutorial obrigatório configura a primeira lista e orienta o estudante a iniciar e encerrar uma sessão no fluxo normal e a encontrá-la no histórico com suas notas.
+- **Critério de aceite da rotação:** Dada uma lista na ordem Redes, Português e Matemática, ao concluir Redes o app indica Português. Estudar Matemática fora da vez registra a sessão vinculada e mantém Português como próxima. Uma avulsa também mantém Português. Concluir Português e depois Matemática na vez volta a indicar Redes.
 - **RN-012 — Remoção da disciplina pendente:** Se a próxima disciplina for removida, o app percorre a sequência anterior a partir do item removido e indica a primeira disciplina que ainda estiver na lista, voltando ao início quando necessário. Se a lista ficar vazia, fica sem sessão planejada.
 
 ### FL-004 — Continuar uma sessão em vários intervalos (evolução)
@@ -85,6 +85,10 @@ Estudantes de qualquer idade precisam saber o que estudar a seguir e recuperar o
 - **RQ-004 — Preservação em atualizações:** Atualizar a ferramenta preserva listas, rotação, sessões, notas e rascunhos. No pós-MVP, vincular uma conta preserva os dados locais e permite sincronizar os registros existentes.
 
 ## 4. Revisão e aprovação
+
+- **Aprovação da revisão 0.18.** Após a revisão final, Asher confirmou que o estudo antecipado mantém os vínculos com a lista e a disciplina. O registro entra no histórico da disciplina e preserva a vez pendente.
+
+- **Revisão 0.18.** Registra as decisões de Asher sobre o tutorial inicial, a lista ativa para avulsas e a preservação do item pendente ao estudar outra disciplina da lista.
 
 - **Revisão 0.17.** Simplifica os filtros do histórico e adia a ordenação selecionável. A revisão consolidada aguarda validação.
 

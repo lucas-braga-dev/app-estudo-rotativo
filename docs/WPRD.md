@@ -1,28 +1,44 @@
 # Work Planning Record Decision (WPRD)
 
 **Projeto** — App Estudo Rotativo\
-**Versão** — 0.1\
+**Versão** — 1.0\
 **Data** — 03/12/2026\
-**Estado** — Rascunho para revisão
+**Estado** — Aprovado
 
 ## 1. Definição do MVP
 
-- **Referências** — [BRD 0.16](BRD.md) e [PRD 0.19](PRD.md). O VARD ainda precisa ser elaborado para orientar a interface dos fluxos completos.
+- **Referências** — [BRD 0.18](BRD.md), [PRD 0.21](PRD.md) e [VARD 0.7](VARD.md).
 - **Escopo** — PWA pública e responsiva com listas, rotação, sessões planejadas e avulsas, histórico com filtros, tutorial e uso offline. Dados de estudo no navegador, sem conta no MVP. Aceite por RF-001 a RF-007 e RF-010.
+- **Primeiro acesso** — O tutorial é obrigatório. Confirmar uma lista ativa com ao menos uma disciplina libera o Início com a sugestão, de onde o estudante segue o fluxo normal até consultar a sessão no histórico.
+- **Sessões e rotação** — Após o tutorial, a avulsa exige uma lista ativa, que pode estar vazia. Guardar no registro o nome livre digitado, sem cadastrar uma disciplina. Estudar outra disciplina da lista mantém os vínculos de lista e disciplina no histórico e preserva o item pendente. A rotação avança ao concluir a disciplina da vez.
+- **Histórico** — Cartões compactos com tópico, faixa de cor e acesso aos detalhes. Na faixa dos registros vinculados, usar cerca de 45% para a cor da lista e 55% para a da disciplina. Usar cinza nas avulsas. Atribuir uma cor aleatória à disciplina no cadastro e permitir edição na configuração da lista. Combinar filtros por tópico, disciplina estudada e data de início. Exibir do cadastro mais recente ao mais antigo.
 - **Publicação** — Cloudflare Workers Static Assets, com origem canônica em estudo-rotativo.asher-ren.com.br. Integração Cloudflare–GitHub informada por Asher. A validação do build, DNS e HTTPS integra a entrega de publicação.
 - **Hipótese de rotação** — Estudantes conseguem identificar o que estudar em seguida sem consultar sua sequência manual. Em sessão de avaliação, pedir que concluam uma planejada e identifiquem a próxima disciplina sem orientação. Considerar sustentada no cenário se concluírem sem ajuda e se a indicação corresponder à ordem esperada. Registrar obstáculos com dados fictícios.
 - **Hipótese de retomada** — Estudantes conseguem reencontrar o tópico e as notas de um estudo anterior. Pedir que localizem uma sessão fictícia por filtros e recuperem o ponto de parada. Considerar sustentada no cenário se encontrarem a sessão e a nota sem ajuda. Sem execução, manter o resultado inconclusivo.
 - **Continuidade técnica** — Validar origem estável, IDs persistentes e migrações transacionais. Demonstrar atualização com rascunho, histórico e rotação preservados, inclusive quando a migração falhar.
-- **Pós-MVP** — Conta, sincronização, backup e restauração. Android, LAN e demais evoluções seguem o PRD.
+- **Pós-MVP** — Conta, sincronização, backup e restauração. Android, LAN, ordenação selecionável do histórico e demais evoluções seguem o PRD.
 
 ## 2. Plano de desenvolvimento
 
 | Incremento | Dependência | Entrega | Verificação e evidência |
 | --- | --- | --- | --- |
 | W1 — Base PWA, parte de E1 | Stack local do PRD. Usar origem local ou de homologação estável para validar a atualização. | React, TypeScript, Vite, manifesto, cache dos recursos e IndexedDB versionado. RF-007 e RF-010. | Gravar registro fictício, fechar e reabrir offline, atualizar e conferir persistência. Registrar build, teste de migração e resultado de smoke test. |
-| W2 — Listas e rotação, conclusão de E1 | W1 e fluxos pertinentes no VARD | Cadastro e reutilização de disciplinas, sugestão de ordem e gestão da rotação. RF-001 e RF-002. | Executar os casos 7/3, categoria única, lista vazia, reordenação, remoção do pendente e retorno ao primeiro item. |
-| W3 — Sessões e histórico, E2 | W2 e fluxos pertinentes no VARD | Abertura, retomada, conclusão, correção, consulta e filtros offline. RF-003 a RF-005 e RF-007. | Testar limite de notas, meia-noite, sessão passada, bloqueio entre abas, desempates, filtros e persistência após fechar. |
-| W4 — Tutorial e lançamento, E3 | W3, fluxos do VARD e configuração da hospedagem | Tutorial, aviso de privacidade, homologação e publicação. RF-006 e aceite integrado do MVP. | Validar instalação, acessibilidade, atualização offline, ausência de envio de registros de estudo e HTTPS na origem oficial. Registrar inventário e retenção dos logs da configuração efetiva. |
+| W2 — Listas e rotação, conclusão de E1 | W1 | Tutorial obrigatório de configuração da primeira lista, cadastro e reutilização de disciplinas, edição de cores na configuração da lista e sugestão de sequência. RF-001, RF-002 e configuração inicial de RF-006. | Verificar que uma disciplina basta para concluir a configuração inicial e que reabrir preserva esse estado. Cobrir os casos 7/3, categoria única, lista ativa vazia, reordenação, remoção do pendente, retorno ao primeiro item e persistência das cores. |
+| W3 — Sessões e histórico, E2 | W2 | Abertura com disciplina sugerida, avulsa com nome livre, retomada, conclusão, correção de intervalo e histórico offline com faixas de cor. RF-003 a RF-005 e RF-007. | Testar estudo fora da vez e avulsa com lista vazia, faixa cinza e faixa de duas cores, recuperação de notas ao reabrir a janela, limite de notas, meia-noite, estudo passado, bloqueio entre abas, filtros, ordem por cadastro e persistência. |
+| W4 — Orientação e lançamento, E3 | W3, arte final do logotipo e configuração da hospedagem | Completar a orientação do tutorial sobre iniciar, concluir e consultar uma sessão. Publicar aviso de privacidade, aplicar logotipo e homologar a PWA. RF-006 e aceite integrado do MVP. | Percorrer de uma instalação nova até encontrar as notas da primeira sessão no histórico. Validar instalação, acessibilidade, atualização offline, ausência de envio de registros de estudo e HTTPS na origem oficial. Registrar inventário e retenção de logs. |
+
+### Primeira entrega detalhada — W1
+
+1. Inicializar React, TypeScript e Vite com dependências fixadas e comandos de desenvolvimento, checagem de tipos e compilação. Usar uma origem local estável para as verificações.
+2. Criar o manifesto de instalação e o service worker com Workbox. Usar um ícone provisório até concluir o logotipo definido no VARD. Pré-carregar os recursos da interface para reabertura offline após a primeira visita com conexão.
+3. Preparar IndexedDB com Dexie, identificadores estáveis e esquema versionado. Usar registros fictícios para exercitar abertura, gravação e migração. Manter a base anterior legível em caso de falha de migração.
+4. Compilar duas versões e validar no navegador, na mesma origem, a reabertura offline e a atualização com dados preservados. Registrar versão, navegador, cenário e resultado. A instalação e a atualização em aparelhos reais entram na homologação de W4.
+
+### Aceite e publicação
+
+- Executar Vitest para regras de domínio e armazenamento conforme o incremento e Playwright para os fluxos integrados em Chromium, Firefox e WebKit. Registrar a matriz e as versões usadas na homologação.
+- Conferir os cenários do VARD em tela estreita, tela ampla e texto ampliado. Verificar foco, nomes acessíveis dos ícones, navegação por teclado e leitura das janelas de sessão e histórico.
+- Homologar com dados fictícios. Verificar RF-001 a RF-007 e RF-010 antes de publicar. Registrar a configuração de DNS e HTTPS, a compilação no Cloudflare e os resultados na origem canônica.
 
 ## 3. Fluxo de trabalho e uso de *skills*
 
@@ -38,5 +54,6 @@ As rotinas deste documento são reutilizáveis no repositório. Sua primeira exe
 ## 4. Revisão e aprovação
 
 - **Consistência** — W1 a W4 cobrem os requisitos do MVP. O Supabase entra no pós-MVP.
-- **Pendências** — Elaborar VARD. A ativação do domínio, a configuração do DNS, o primeiro build pela integração Cloudflare–GitHub e o HTTPS ainda precisam ser verificados. Fixar versões, matriz de navegadores e metas de desempenho. Levantar logs e retenção após configurar a hospedagem (PT-006).
-- **Aprovação** — Pendente de revisão de Asher.
+- **Decisões consolidadas** — A configuração inicial exige uma lista com pelo menos uma disciplina. As avulsas exigem lista ativa após o tutorial, inclusive se estiver vazia. O nome livre permanece no registro, e estudar fora da vez dentro da lista preserva a disciplina pendente.
+- **Pendências de execução** — Fixar as versões em W1. Concluir a arte do livro aberto com setas de rotação e validar os fluxos implementados. Em W4, conferir domínio, DNS, HTTPS e build na integração Cloudflare–GitHub, definir metas e massa de desempenho e levantar logs e retenção da hospedagem (PT-006).
+- **Aprovação** — Asher aprovou os quatro documentos após a revisão final e confirmou os vínculos de lista e disciplina no estudo antecipado. W3 verifica esses vínculos no histórico e a preservação da disciplina pendente.

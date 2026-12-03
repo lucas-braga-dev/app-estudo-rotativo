@@ -1,17 +1,17 @@
 # Product Record Decision (PRD)
 
 **Projeto:** App Estudo Rotativo\
-**Versão:** 0.20\
-**Estado:** Revisão de escopo para validação\
+**Versão:** 0.21\
+**Estado:** Aprovado\
 **Data:** 03/12/2026\
-**BRD de referência:** [BRD 0.17](BRD.md), revisão do escopo aprovado na versão 0.16\
+**BRD de referência:** [BRD 0.18](BRD.md)\
 **Fontes:** BRD aprovado e decisões sobre plataforma e autonomia técnica registradas na conversa do projeto.
 
 ## 1. O que o sistema deve fazer
 
 ### Escopo da primeira versão
 
-A primeira versão será uma PWA pública, responsiva e instalável, distribuída por um site hospedado em HTTPS. O estudante organiza disciplinas em listas reutilizáveis, retoma a próxima sessão de cada lista, registra sessões planejadas e avulsas com um único intervalo e consulta o histórico geral. O registro funciona offline com os dados disponíveis no aparelho. Conta, sincronização, backup e restauração remotos entram no pós-MVP, conforme revisão de escopo decidida por Asher na conversa do projeto. O BRD 0.16 registra as regras e a fase desses fluxos.
+A primeira versão será uma PWA pública, responsiva e instalável, distribuída por um site hospedado em HTTPS. O estudante organiza disciplinas em listas reutilizáveis, retoma a próxima sessão de cada lista, registra sessões vinculadas e avulsas com um único intervalo e consulta o histórico geral. O registro funciona offline com os dados disponíveis no aparelho. Conta, sincronização, backup e restauração remotos entram no pós-MVP, conforme a revisão de escopo registrada no BRD.
 
 A versão Android para a Play Store e a implantação residencial na LAN ficam para evoluções futuras. Ficam para evolução também o filtro pela disciplina planejada, a visão única dos tópicos por disciplina, a sugestão de tipo pela data efetiva, múltiplos intervalos, gráficos, métricas por tópico e anexos. Usos específicos para pesquisadores e exclusão ou substituição de sessões inválidas seguem em avaliação futura. Corrigir o intervalo de uma sessão aberta e corrigir horários de uma sessão concluída fazem parte da primeira versão.
 
@@ -23,20 +23,21 @@ A versão Android para a Play Store e a implantação residencial na LAN ficam p
 - **Origem** — FL-003, RN-007, RN-008, RN-017.
 - **Regras** — Cadastrar disciplinas como Humanas ou Exatas. Propor uma ordem circular que distribua as categorias, preservando a ordem de cadastro dentro de cada uma. Permitir revisar, reordenar, confirmar, criar e selecionar listas. Uma disciplina compartilhada mantém a mesma identidade e tópicos em listas distintas.
 - **Aceite** — Com 7 Humanas e 3 Exatas, verificar trechos circulares de Humanas de 2, 2 e 3. Cobrir lista vazia, categoria única e apenas um item da categoria minoritária.
+- **Cores** — Manter a cor de cada lista e atribuir automaticamente uma cor aleatória à disciplina no cadastro. Permitir alterar a cor da disciplina na configuração da lista e manter o valor associado à disciplina compartilhada.
 
 #### RF-002 — Rotação
 
 - **Fase** — MVP.
 - **Origem** — FL-003, RN-003, RN-004, RN-007, RN-012.
-- **Regras** — Mostrar a próxima disciplina da lista selecionada. Um estudo passado concluído como sessão planejada também avança. Trocar ou reordenar lista mantém o item pendente, com opção de reiniciar pelo primeiro. Ao remover o pendente, usar o primeiro sobrevivente na sequência anterior circular. Lista vazia permite avulsa.
-- **Aceite** — Com Redes, Português e Matemática, concluir Redes indica Português, concluir uma avulsa mantém Português e concluir Matemática após Português retorna a Redes.
+- **Regras** — Mostrar a próxima disciplina da lista ativa. Concluir a disciplina pendente avança, inclusive em um registro de estudo passado. Concluir outra disciplina da lista registra a sessão na lista e preserva o item pendente. Trocar ou reordenar lista mantém o item pendente, com opção de reiniciar pelo primeiro. Ao remover o pendente, usar o primeiro sobrevivente na sequência anterior circular. Uma lista ativa vazia permite avulsa após o tutorial.
+- **Aceite** — Com Redes, Português e Matemática, concluir Redes indica Português. Concluir Matemática fora da vez ou uma avulsa mantém Português. Concluir Português e então Matemática volta a indicar Redes.
 
 #### RF-003 — Abertura e retomada
 
 - **Fase** — MVP.
 - **Origem** — FL-001, FL-003, RN-001, RN-004, RN-006, RN-014, RN-016, RN-017.
-- **Regras** — Iniciar pelo acesso comum com tópico obrigatório e tipo inicialmente opcional. Na planejada, permitir reutilizar título de outra sessão da mesma disciplina. Na primeira sessão por disciplina, deixar a escolha ao estudante. Reabrir o app recupera o rascunho. Enquanto houver sessão aberta, impedir nova abertura, troca de lista e alterações nas listas. A avulsa fica sem vínculos de lista e disciplina.
-- **Aceite** — Se a última sessão concluída cadastrada de Matemática foi prática em outra lista, sugerir teoria e permitir troca.
+- **Regras** — Exigir tutorial concluído e lista ativa para iniciar. Preencher a disciplina pendente quando houver e permitir escolher outra disciplina da lista. Exigir tópico e deixar o tipo inicialmente opcional. Para disciplinas cadastradas, permitir reutilizar títulos da mesma disciplina. Escolher Avulsa ou digitar um nome fora da lista ativa cria uma avulsa. Persistir o nome livre na sessão sem criar um cadastro ou vínculo disciplinar. Reabrir o app recupera o rascunho. Enquanto houver sessão aberta, impedir nova abertura, troca de lista e alterações nas listas.
+- **Aceite** — Se a última sessão concluída cadastrada de Matemática foi prática em outra lista, inclusive fora da vez, sugerir teoria e permitir troca.
 
 #### RF-004 — Conclusão e correção
 
@@ -49,22 +50,22 @@ A versão Android para a Play Store e a implantação residencial na LAN ficam p
 
 - **Fase** — MVP.
 - **Origem** — FL-002, RN-002, RN-011.
-- **Regras** — Na tela inicial, abaixo da próxima sessão, mostrar concluídas de todas as listas e avulsas. Exibir tópico e destaque da lista quando houver. No detalhe, mostrar disciplina quando houver, tipo, notas, datas, horários e duração. Combinar filtros por tópico, disciplina estudada e data específica de início. Mostrar do cadastro mais recente ao mais antigo. A ordenação selecionável por data de início ou duração fica para evolução, com desempate pela ordem de cadastro. O filtro de tópico busca um trecho e ignora diferenças de maiúsculas e acentos.
+- **Regras** — Na tela inicial, abaixo da próxima sessão, mostrar concluídas de todas as listas e avulsas. Exibir tópico e faixa de cores da lista e disciplina, ou faixa cinza nas avulsas. No detalhe, mostrar disciplina ou nome livre quando houver, tipo, notas, datas, horários e duração. Combinar filtros por tópico, disciplina estudada e data específica de início. Mostrar do cadastro mais recente ao mais antigo. A ordenação selecionável por data de início ou duração fica para evolução, com desempate pela ordem de cadastro. O filtro de tópico busca um trecho e ignora diferenças de maiúsculas e acentos.
 - **Aceite** — Uma sessão iniciada às 23h50 e encerrada às 00h20 aparece apenas ao filtrar pelo dia em que começou. Verificar a consulta de uma sessão teórica de Redes de Internet sobre Modelo OSI com notas e duração de 30 minutos. No pós-MVP, confirmar que a ordem padrão e a sugestão de tipo usam o instante de cadastro do aparelho mesmo se as sessões sincronizarem em ordem inversa, com desempate estável pelo ID. Por exemplo, buscar LOGICA encontra Introdução à lógica.
 
 #### RF-006 — Tutorial
 
 - **Fase** — MVP.
 - **Origem** — FL-003, orientação.
-- **Regras** — Disponibilizar tutorial para configurar uma lista, iniciar e concluir uma sessão e encontrar suas notas.
-- **Aceite** — Verificar o percurso desde uma instalação sem lista.
+- **Regras** — Exigir o tutorial no primeiro acesso. Concluir a configuração apenas com uma lista ativa de ao menos uma disciplina e então abrir o Início com a sugestão de estudo. Orientar o estudante a iniciar e concluir a sessão pelo fluxo normal e consultá-la no histórico. Persistir a conclusão da configuração inicial no aparelho.
+- **Aceite** — Em uma instalação nova, verificar que o app pede o tutorial e dá acesso ao Início após a confirmação de uma lista com uma única disciplina. Seguir a sugestão, concluir a sessão e recuperar as notas pelo histórico. Reabrir e verificar acesso direto ao Início.
 
 #### RF-007 — Uso offline
 
 - **Fase** — MVP.
 - **Origem** — FL-005, RQ-001.
 - **Regras** — Consultar listas, histórico e notas locais e iniciar, concluir e corrigir sessões sem conexão.
-- **Aceite** — Em modo avião, consultar listas, histórico e notas locais, abrir uma planejada, concluir com notas, corrigir horários e reler o registro. Forçar fechamento com sessão aberta e confirmar recuperação. Refazer com avulsa em aparelho sem lista.
+- **Aceite** — Em modo avião, consultar listas, histórico e notas locais, abrir uma planejada, concluir com notas, corrigir horários e reler o registro. Forçar fechamento com sessão aberta e confirmar recuperação. Após o tutorial, remover todas as disciplinas da lista ativa e repetir o fluxo com uma avulsa.
 
 #### RF-008 — Sincronização
 
@@ -97,8 +98,8 @@ A versão Android para a Play Store e a implantação residencial na LAN ficam p
 
 ### Fluxos, estados e qualidade
 
-- **Estudante.** Na tela inicial, vê a próxima sessão ou o estado sem lista ou sem disciplinas, além do histórico. A partir daí, pode iniciar, retomar um rascunho, consultar detalhes e filtros, gerenciar listas ou acessar o tutorial. No pós-MVP, deve encontrar o estado da sincronização, a ação de restauração e as versões a revisar quando houver divergência.
-- **Sessão.** O rascunho tem tópico e início. Encerrar sem tipo mantém o rascunho disponível. Concluir persiste o fim e o tipo e efetiva o avanço da planejada. Na edição de uma concluída, a aplicação preserva a versão salva até obter um intervalo válido. A edição recalcula a duração sem repetir a conclusão.
+- **Estudante.** No primeiro acesso, configura a primeira lista no tutorial. No Início, vê a próxima sessão ou o estado da lista ativa sem disciplinas, além do histórico. A partir daí, pode iniciar, retomar um rascunho, consultar detalhes e filtros, gerenciar listas ou acessar a orientação. No pós-MVP, deve encontrar o estado da sincronização, a ação de restauração e as versões a revisar quando houver divergência.
+- **Sessão.** O rascunho tem tópico e início. Encerrar sem tipo mantém o rascunho disponível. Concluir persiste o fim e o tipo. A rotação avança apenas ao concluir a disciplina da vez. Na edição de uma concluída, a aplicação preserva a versão salva até obter um intervalo válido. A edição recalcula a duração sem repetir a conclusão.
 - **Estados a especificar na interface.** Histórico vazio, filtros sem resultados, dados locais disponíveis sem conexão. No pós-MVP, alteração pendente, falha recuperável, conflito, backup ainda indisponível e restauração concluída ou interrompida.
 - **Acessibilidade proposta.** Verificar rótulos, foco, navegação por teclado onde aplicável, leitor de tela, ampliação de texto, mensagens de validação e estados comunicados também por texto. Cobrir início e encerramento, consulta do histórico e, no pós-MVP, revisão de conflitos.
 - **Desempenho.** Medir abertura do app, carregamento e filtragem do histórico, retomada com massa representativa. No pós-MVP, medir também a restauração. Definir volume de referência, dispositivos e metas depois de levantar a escala. Observar a duração de sincronizações e recuperações sem coletar conteúdo de estudo.
@@ -139,15 +140,16 @@ O projeto parte do zero, sem equipe, stack ou infraestrutura preexistente e sem 
 
 | Entidade | Campos e relações propostos |
 | --- | --- |
-| Disciplina | ID estável, nome, categoria e ordem de cadastro. Referenciada por listas e sessões planejadas. |
-| Lista e item | ID da lista, itens ordenados por posição, ID próprio do item, disciplina referenciada e ID do item pendente quando houver. A seleção atual é uma preferência cujo alcance entre aparelhos deve ser confirmado. |
-| Sessão | ID, estado, tópico em texto, tipo, início e término completos, notas, chave de ordem de registro e vínculos de lista e disciplina para planejadas. Preservar registros ao remover um item da lista. Duração derivada dos horários. |
+| Disciplina | ID estável, nome, categoria, cor e ordem de cadastro. Referenciada por listas e sessões vinculadas. |
+| Lista e item | ID e cor da lista, itens ordenados por posição, ID próprio do item, disciplina referenciada e ID do item pendente quando houver. A seleção atual é uma preferência cujo alcance entre aparelhos deve ser confirmado. |
+| Preferências locais | ID da lista ativa e conclusão da configuração inicial do tutorial. |
+| Sessão | ID, estado, tópico em texto, tipo, início e término completos, notas e chave de ordem de registro. Guardar lista e disciplina nas sessões vinculadas, inclusive fora da vez. Nas avulsas, guardar o nome livre opcional em texto. Preservar registros ao remover um item da lista. Duração derivada dos horários. |
 | Títulos reutilizáveis | Consultar títulos do histórico por ID de disciplina, com índice se necessário. Manter em cada sessão o título registrado. Nenhum vínculo de disciplina para avulsas. |
 | Alteração e backup | ID de operação, entidade e revisão de origem. O backup traz identificador, versão do esquema e conjunto consistente de registros e referências. O avanço pertence à vez da rotação que motivou a sessão. Proposta de identificar essa vez por lista e ocorrência, distinguindo voltas sucessivas pelo mesmo item. |
 
 - **Rotação.** Usar identidade do item pendente para sobreviver a mudanças de ordenação. Para sugerir ordem, distribuir a categoria mais numerosa em trechos circulares equilibrados entre os itens da outra, consumindo cada categoria na ordem de cadastro. Preservar a ordem se houver uma única categoria.
 - **Horários.** Proposta de persistir instantes e informação de fuso ou deslocamento suficiente para reconstruir os horários informados. Usar a data de início registrada para o filtro por dia, inclusive quando o término cair no dia seguinte. Distinguir data efetiva, ordem de registro e revisão. Para sessões registradas offline, usar o instante de cadastro informado pelo aparelho, com desempate estável pelo ID da sessão. Preservar essa chave ao editar, sincronizar e restaurar. Usar a mesma chave no histórico padrão e na sugestão de tipo. Relógios divergentes podem inverter a ordem em que os cadastros de fato ocorreram. Testar dois aparelhos com relógios divergentes e horários iguais, variando a ordem de chegada. Validar travessia de meia-noite, mudanças de fuso, edição retrospectiva e valores incoerentes.
-- **Conclusão.** Fazer a transição de rascunho para concluída, atualizar o item pendente na planejada na mesma transação. No pós-MVP, incluir a alteração para envio. Reexecutar a mesma operação deve produzir o mesmo resultado. Aplicar o bloqueio de sessão aberta no domínio e na persistência local, inclusive entre abas que compartilham o armazenamento.
+- **Conclusão.** Fazer a transição de rascunho para concluída e, quando a sessão corresponder à vez pendente, atualizar a rotação na mesma transação. No pós-MVP, incluir a alteração para envio. Reexecutar a mesma operação deve produzir o mesmo resultado. Aplicar o bloqueio de sessão aberta no domínio e na persistência local, inclusive entre abas que compartilham o armazenamento.
 - **Concorrência entre aparelhos (pós-MVP).** Dois aparelhos desconectados podem iniciar e concluir sessões distintas. Ao sincronizar, preservar ambos os registros. Se as duas sessões concluíram a mesma vez da mesma lista, consolidar um único avanço. Verificar em ambas as ordens de envio, incluindo reenvio e nova volta pelo mesmo item. Se um aparelho remover a disciplina pendente enquanto outro conclui a sessão offline, preservar a sessão no histórico com sua disciplina original e seguir a lista sem o item removido. Aplicar a regra de sucessor sobrevivente do BRD e testar as duas ordens de chegada, inclusive quando a lista ficar vazia. Se o item concluído permanecer na lista após uma reordenação concorrente, preservar a sessão e avançar para o sucessor na nova ordem, com retorno ao primeiro quando necessário. Verificar as duas ordens de chegada. Por exemplo, ao concluir B de [A, B, C] enquanto a lista muda para [C, B, A], o próximo item é A.
 - **Sincronização (pós-MVP).** Propor envio por operação identificada com revisão de origem e leitura incremental com cursor. O servidor restringe a leitura e a escrita ao titular e reconhece reenvios. Versões concorrentes da mesma sessão ficam disponíveis até a resolução. A decisão do estudante gera nova revisão. Se houver nova corrida durante a resolução, recarregar as versões relevantes. Sincronizar novamente exige preservar os efeitos únicos de conclusões já aceitas.
 - **Restauração (pós-MVP).** Validar titularidade, versão do esquema e integridade das referências antes de integrar itens ausentes por ID. Preservar itens locais, reconciliar referências sem sobrescrever registros existentes e retomar com segurança após falha. Na próxima sincronização, aplicar a revisão remota mais recente a um item recuperado que ainda esteja intacto. Se houver edição local após a restauração, manter as duas versões disponíveis para revisão, sem sobrescrever a edição. Persistir a revisão de origem da cópia e verificar a existência de alteração local antes de aplicar a revisão remota. Testar os dois caminhos e a repetição da sincronização. Verificar restauração de lista vazia, dados mais novos no destino, repetição e falha no meio do processo.
@@ -201,6 +203,10 @@ O projeto parte do zero, sem equipe, stack ou infraestrutura preexistente e sem 
 - **Operação.** No MVP, verificar falhas de gravação e atualização sem coletar conteúdo de estudo. No pós-MVP, monitorar erros de sincronização, fila pendente, conflitos, falhas de backup e restauração e compatibilidade de versões. Definir responsáveis, retenção de cópias operacionais, perda tolerável de dados e tempo esperado de recuperação. Orçar hospedagem, banco, autenticação e backups quando houver volume e política de retenção definidos.
 
 ## 4. Revisão e aprovação
+
+**Aprovação da revisão 0.21.** Após a revisão final, Asher confirmou os vínculos de lista e disciplina no estudo antecipado. RF-002 cobre a preservação da vez pendente, e RF-003 cobre a sugestão de tipo a partir do histórico da disciplina. As verificações de execução e lançamento continuam previstas no WPRD.
+
+**Revisão 0.21.** Incorpora as regras de primeiro acesso, sessão avulsa, estudo fora da vez e cores de disciplinas para o MVP.
 
 **Revisão 0.20.** Atualiza RF-005 e E2 para refletir a revisão do histórico. A revisão consolidada aguarda validação.
 
