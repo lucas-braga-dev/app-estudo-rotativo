@@ -11,11 +11,11 @@ The checkout contains the PWA source and Portuguese-language planning documents.
 
 Keep changes to reusable template wording in `docs/templates/`. When drafting a project-specific decision record, start from a copy of the relevant template.
 
-The React and TypeScript application lives in `src/`. Domain models are in `src/domain/`, IndexedDB access is in `src/storage/`, and the custom Workbox service worker is `src/sw.ts`. Browser flows are tested in `e2e/` with Playwright.
+The React and TypeScript application lives in `src/`. Domain models and circular rotation rules are in `src/domain/`, IndexedDB access and list operations are in `src/storage/`, reusable interface components are in `src/components/`, and the custom Workbox service worker is `src/sw.ts`. Browser flows are tested in `e2e/` with Playwright.
 
 ## Build, Test, and Development
 
-Use Node.js 24 or a compatible version supported by the pinned dependencies. Run `npm install` to install the exact lockfile versions. Use `npm run dev` for local development, `npm run typecheck` for static checks, `npm test` for Vitest, and `npm run build` for the production PWA. Run `npx playwright install chromium firefox webkit` once before `npm run test:e2e`; the browser suite builds two PWA versions and checks offline reopening and data preservation across an update.
+Use Node.js 24 or a compatible version supported by the pinned dependencies. Run `npm install` to install the exact lockfile versions. Use `npm run dev` for local development, `npm run typecheck` for static checks, `npm test` for Vitest, and `npm run build` for the production PWA. Run `npx playwright install chromium firefox webkit` once before `npm run test:e2e`; the browser suite checks onboarding and list management, then builds two PWA versions to verify offline reopening and data preservation across an update.
 
 For documentation changes, run `rg --files docs` to confirm the affected files and `rg -n '^#' docs/templates` to review the heading structure. Preview edited Markdown and check that headings, lists, tables, and relative links render correctly. For completed decision records, check that placeholders have been filled and the review and approval section reflects the actual status.
 

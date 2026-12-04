@@ -27,6 +27,7 @@ createServer(async (request, response) => {
     const content = await readFile(filePath);
     response.writeHead(200, {
       'Content-Type': contentTypes[path.extname(filePath)] ?? 'application/octet-stream',
+      'Content-Length': content.byteLength,
       'Cache-Control': 'no-cache',
     });
     response.end(content);

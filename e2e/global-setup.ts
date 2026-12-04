@@ -16,8 +16,8 @@ function build(version: string, output: string) {
 
 export default async function globalSetup() {
   await rm(path.join(root, '.artifacts'), { recursive: true, force: true });
-  build('w1-v1', '.artifacts/pwa-v1');
-  build('w1-v2', '.artifacts/pwa-v2');
+  build('w2-v1', '.artifacts/pwa-v1');
+  build('w2-v2', '.artifacts/pwa-v2');
   await rm(path.join(root, 'dist'), { recursive: true, force: true });
   await cp(path.join(root, '.artifacts', 'pwa-v1'), path.join(root, 'dist'), { recursive: true });
 }
