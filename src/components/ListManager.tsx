@@ -462,7 +462,7 @@ export default function ListManager({ workspace, onChange, onConfirm, onboarding
             ? `Usar “${actionList.name}” como lista ativa?`
             : `Excluir “${actionList.name}” e sua sequência? As disciplinas cadastradas e o histórico serão preservados.`}</p>
           {error && <p className="error" role="alert">{error}</p>}
-          <button className={action.type === 'select' ? 'primary' : 'danger confirmation-button'} type="button" disabled={busy}
+          <button className={action.type === 'select' ? 'primary' : 'danger'} type="button" disabled={busy}
             onClick={() => void perform(() => action.type === 'select'
               ? selectList(database, actionList.id)
               : deleteList(database, actionList.id)).then((saved) => { if (saved) openAction(null); })}>
