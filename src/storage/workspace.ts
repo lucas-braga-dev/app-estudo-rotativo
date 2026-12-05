@@ -82,6 +82,7 @@ export async function createList(
   name: string,
   color = randomColor(),
   now = Date.now(),
+  { activate = true } = {},
 ): Promise<StudyList> {
   const list: StudyList = {
     id: crypto.randomUUID(),
@@ -96,7 +97,7 @@ export async function createList(
     const latest = await target.studyLists.orderBy('createdAt').last();
     list.createdAt = Math.max(now, (latest?.createdAt ?? now - 1) + 1);
     await target.studyLists.add(list);
-    await target.preferences.put({ key: ACTIVE_LIST_PREFERENCE, value: list.id });
+    if (activate) await target.preferences.put({ key: ACTIVE_LIST_PREFERENCE, value: list.id });
   });
 
   return list;
@@ -107,6 +108,20 @@ export async function selectList(target: EstudoRotativoDatabase, listId: string)
     await ensureNoOpenSession(target);
     if (!(await target.studyLists.get(listId))) throw new Error('A lista selecionada não existe.');
     await target.preferences.put({ key: ACTIVE_LIST_PREFERENCE, value: listId });
+  });
+}
+
+export async function deleteList(target: EstudoRotativoDatabase, listId: string): Promise<void> {
+  await target.transaction('rw', [target.studyLists, target.listItems, target.preferences, target.sessions], async () => {
+    await ensureNoOpenSession(target);
+    const list = await target.studyLists.get(listId);
+    if (!list) return;
+
+    await target.sessions.where('listId').equals(listId).modify({ deletedListColor: list.color });
+    await target.listItems.where('listId').equals(listId).delete();
+    await target.studyLists.delete(listId);
+    const active = await target.preferences.get(ACTIVE_LIST_PREFERENCE);
+    if (active?.value === listId) await target.preferences.delete(ACTIVE_LIST_PREFERENCE);
   });
 }
 
@@ -177,22 +192,74 @@ export async function addDisciplineToList(
       throw new Error('Esta disciplina já está na lista.');
     }
 
-    const items = [
-      ...current,
-      { id: crypto.randomUUID(), listId, disciplineId, position: current.length },
-    ];
-    const suggestion = suggestCircularOrder(await disciplinesForItems(target, items));
-    const itemByDiscipline = new Map(items.map((item) => [item.disciplineId, item]));
-    const ordered = suggestion.map((discipline, position) => ({
-      ...itemByDiscipline.get(discipline.id)!,
-      position,
-    }));
-    const pendingItemId = ordered.some((item) => item.id === list.pendingItemId)
+    const item = {
+      id: crypto.randomUUID(),
+      listId,
+      disciplineId,
+      position: current.length,
+      originalPosition: current.length,
+    };
+    const pendingItemId = current.some((currentItem) => currentItem.id === list.pendingItemId)
       ? list.pendingItemId
-      : ordered[0]?.id ?? null;
+      : current[0]?.id ?? item.id;
 
-    await target.listItems.bulkPut(ordered);
+    await target.listItems.add(item);
     await target.studyLists.update(listId, { pendingItemId });
+  });
+}
+
+export async function saveListConfiguration(
+  target: EstudoRotativoDatabase,
+  listId: string,
+  name: string,
+  color: string,
+  items: ListItem[],
+  disciplines: Discipline[],
+  pendingItemId: string | null,
+): Promise<void> {
+  await target.transaction('rw', [
+    target.studyLists, target.listItems, target.disciplines, target.sessions,
+  ], async () => {
+    await ensureNoOpenSession(target);
+    const list = await target.studyLists.get(listId);
+    if (!list) throw new Error('A lista não foi encontrada.');
+
+    const ordered = items.map((item, position) => ({ ...item, listId, position }));
+    const relatedDisciplines = ordered.map((item) => {
+      const discipline = disciplines.find((candidate) => candidate.id === item.disciplineId);
+      if (!discipline) throw new Error('Uma disciplina vinculada à lista não foi encontrada.');
+      return discipline;
+    });
+    let createdAt = Math.max(
+      Date.now(),
+      ((await target.disciplines.orderBy('createdAt').last())?.createdAt ?? Date.now() - 1) + 1,
+    );
+
+    for (const discipline of relatedDisciplines) {
+      const changes = {
+        name: requiredName(discipline.name, 'da disciplina'),
+        color: validColor(discipline.color),
+      };
+      if (await target.disciplines.get(discipline.id)) {
+        await target.disciplines.update(discipline.id, { color: changes.color });
+      } else {
+        await target.disciplines.add({ ...discipline, ...changes, createdAt });
+        createdAt += 1;
+      }
+    }
+
+    const storedItems = await target.listItems.where('listId').equals(listId).toArray();
+    const retainedIds = new Set(ordered.map((item) => item.id));
+    await target.listItems.bulkDelete(storedItems.filter((item) => !retainedIds.has(item.id)).map((item) => item.id));
+    await target.listItems.bulkPut(ordered);
+    const nextPendingItemId = pendingItemId && ordered.some((item) => item.id === pendingItemId)
+      ? pendingItemId
+      : ordered[0]?.id ?? null;
+    await target.studyLists.update(listId, {
+      name: requiredName(name, 'da lista'),
+      color: validColor(color),
+      pendingItemId: nextPendingItemId,
+    });
   });
 }
 
@@ -219,7 +286,10 @@ export async function saveListOrder(
     const list = await target.studyLists.get(listId);
     if (!list) throw new Error('A lista não foi encontrada.');
     const current = await target.listItems.where('listId').equals(listId).toArray();
-    const ordered = reorderListItems(current, orderedIds);
+    const ordered = reorderListItems(current, orderedIds).map((item, position) => ({
+      ...item,
+      originalPosition: position,
+    }));
     const pendingItemId = ordered.some((item) => item.id === list.pendingItemId)
       ? list.pendingItemId
       : ordered[0]?.id ?? null;
@@ -251,6 +321,26 @@ export async function applySuggestedOrder(
   });
 }
 
+export async function restoreOriginalOrder(
+  target: EstudoRotativoDatabase,
+  listId: string,
+): Promise<void> {
+  await target.transaction('rw', [target.studyLists, target.listItems, target.sessions], async () => {
+    await ensureNoOpenSession(target);
+    const list = await target.studyLists.get(listId);
+    if (!list) throw new Error('A lista não foi encontrada.');
+    const items = await target.listItems.where('listId').equals(listId).toArray();
+    const ordered = items
+      .sort((first, second) => first.originalPosition - second.originalPosition || first.id.localeCompare(second.id))
+      .map((item, position) => ({ ...item, position }));
+    const pendingItemId = ordered.some((item) => item.id === list.pendingItemId)
+      ? list.pendingItemId
+      : ordered[0]?.id ?? null;
+    await target.listItems.bulkPut(ordered);
+    await target.studyLists.update(listId, { pendingItemId });
+  });
+}
+
 export async function moveListItem(
   target: EstudoRotativoDatabase,
   listId: string,
@@ -268,7 +358,11 @@ export async function moveListItem(
     if (destination < 0 || destination >= ordered.length) return;
 
     [ordered[index], ordered[destination]] = [ordered[destination], ordered[index]];
-    await target.listItems.bulkPut(ordered.map((item, position) => ({ ...item, position })));
+    await target.listItems.bulkPut(ordered.map((item, position) => ({
+      ...item,
+      position,
+      originalPosition: position,
+    })));
   });
 }
 
@@ -286,7 +380,7 @@ export async function removeListItem(
     const pendingItemId = pendingAfterRemoval(ordered, list.pendingItemId, itemId);
     const survivors = ordered
       .filter((item) => item.id !== itemId)
-      .map((item, position) => ({ ...item, position }));
+      .map((item, position) => ({ ...item, position, originalPosition: position }));
 
     await target.listItems.delete(itemId);
     await target.listItems.bulkPut(survivors);
@@ -317,6 +411,20 @@ export async function advanceListRotation(
     if (!list) throw new Error('A lista não foi encontrada.');
     const items = await target.listItems.where('listId').equals(listId).toArray();
     await target.studyLists.update(listId, { pendingItemId: nextPendingItemId(items, list.pendingItemId) });
+  });
+}
+
+export async function clearWorkspace(target: EstudoRotativoDatabase): Promise<void> {
+  await target.transaction('rw', [
+    target.disciplines, target.studyLists, target.listItems, target.sessions, target.preferences,
+  ], async () => {
+    await Promise.all([
+      target.disciplines.clear(),
+      target.studyLists.clear(),
+      target.listItems.clear(),
+      target.sessions.clear(),
+      target.preferences.clear(),
+    ]);
   });
 }
 

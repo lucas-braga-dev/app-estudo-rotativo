@@ -3,6 +3,7 @@ import { liveQuery } from 'dexie';
 import { Play } from 'lucide-react';
 import { OpenSession, SessionHistory, StartSession, sessionDiscipline } from './components/StudySessions';
 import { historyOrder } from './domain/sessions';
+import Help from './components/Help';
 import ListManager from './components/ListManager';
 import { orderedListItems } from './domain/rotation';
 import { database } from './storage/database';
@@ -13,7 +14,7 @@ import {
 } from './storage/workspace';
 
 const buildVersion = import.meta.env.VITE_APP_BUILD || 'desenvolvimento';
-type Page = 'inicio' | 'listas';
+type Page = 'inicio' | 'listas' | 'ajuda';
 
 interface HomeProps {
   workspace: Workspace;
@@ -118,13 +119,8 @@ export default function App() {
     setPage('inicio');
   }
 
-  async function confirmList() {
-    await refresh();
-    setPage('inicio');
-  }
-
   const sessionOpen = workspace?.sessions.some((session) => session.status === 'aberta');
-  const visiblePage = sessionOpen ? 'inicio' : page;
+  const visiblePage = sessionOpen && page === 'listas' ? 'inicio' : page;
   const tutorialPending = workspace ? !workspace.tutorialCompleted : false;
 
   return (
@@ -135,7 +131,7 @@ export default function App() {
           <nav aria-label="Navegação principal">
             <button className="nav" type="button" aria-current={visiblePage === 'inicio' && !tutorialPending ? 'page' : undefined} onClick={() => setPage('inicio')} disabled={tutorialPending}>Início</button>
             <button className="nav" type="button" aria-current={visiblePage === 'listas' && !tutorialPending ? 'page' : undefined} onClick={() => setPage('listas')} disabled={tutorialPending || sessionOpen}>Listas</button>
-            <button className="nav" type="button" disabled title="Disponível no incremento W4">Ajuda</button>
+            <button className="nav" type="button" aria-current={visiblePage === 'ajuda' && !tutorialPending ? 'page' : undefined} onClick={() => setPage('ajuda')} disabled={tutorialPending}>Ajuda</button>
             <button className="nav" type="button" disabled title="Perfil indisponível no MVP">Perfil</button>
           </nav>
         </div>
@@ -161,9 +157,9 @@ export default function App() {
               <h3 id="onboarding-title">Configure sua primeira lista</h3>
               <p className="muted">Conclua o tutorial com uma lista ativa e ao menos uma disciplina para liberar o Início.</p>
               <ol className="tutorial-list">
-                <li>Crie uma lista e escolha sua cor.</li>
-                <li>Cadastre ou reutilize disciplinas de Humanas ou Exatas.</li>
-                <li>Revise a ordem sugerida e confirme. Seu progresso fica salvo neste navegador.</li>
+                <li>Crie uma lista.</li>
+                <li>Abra a engrenagem da lista para adicionar disciplinas de Humanas ou Exatas.</li>
+                <li>Selecione a lista e conclua a configuração inicial.</li>
               </ol>
             </section>
             <ListManager workspace={workspace} onChange={refresh} onConfirm={finishTutorial} onboarding />
@@ -178,10 +174,13 @@ export default function App() {
           <>
             <section className="page-heading" aria-labelledby="lists-title">
               <h2 id="lists-title">Listas</h2>
-              <p className="muted">Crie, selecione e ajuste sequências sem perder a disciplina pendente.</p>
             </section>
-            <ListManager workspace={workspace} onChange={refresh} onConfirm={confirmList} />
+            <ListManager workspace={workspace} onChange={refresh} />
           </>
+        )}
+
+        {workspace && !tutorialPending && visiblePage === 'ajuda' && (
+          <Help onChange={refresh} onDataCleared={() => setPage('inicio')} />
         )}
       </main>
 

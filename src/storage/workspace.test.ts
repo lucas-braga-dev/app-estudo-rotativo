@@ -6,12 +6,17 @@ import { completeSession, saveDraft, startSession } from './sessions';
 import {
   addDisciplineToList,
   advanceListRotation,
+  applySuggestedOrder,
+  clearWorkspace,
   completeTutorial,
   createDiscipline,
   createList,
+  deleteList,
   loadWorkspace,
   removeListItem,
   restartListRotation,
+  restoreOriginalOrder,
+  saveListConfiguration,
   saveListOrder,
   selectList,
   updateDisciplineColor,
@@ -105,6 +110,12 @@ describe('disciplinas compartilhadas e listas independentes', () => {
     let workspace = await loadWorkspace(target);
     let firstItems = orderedListItems(workspace.listItems.filter((item) => item.listId === firstList.id));
     expect(firstItems.map((item) => workspace.disciplines.find((itemDiscipline) =>
+      itemDiscipline.id === item.disciplineId)?.name)).toEqual(['Redes', 'Português', 'Matemática']);
+
+    await applySuggestedOrder(target, firstList.id);
+    workspace = await loadWorkspace(target);
+    firstItems = orderedListItems(workspace.listItems.filter((item) => item.listId === firstList.id));
+    expect(firstItems.map((item) => workspace.disciplines.find((itemDiscipline) =>
       itemDiscipline.id === item.disciplineId)?.name)).toEqual(['Redes', 'Matemática', 'Português']);
     expect(workspace.lists.find((list) => list.id === firstList.id)?.pendingItemId).toBe(firstItems[0].id);
 
@@ -113,6 +124,12 @@ describe('disciplinas compartilhadas e listas independentes', () => {
       firstItems.find((item) => item.disciplineId === portugues.id)!.id,
       firstItems.find((item) => item.disciplineId === matematica.id)!.id,
     ]);
+    workspace = await loadWorkspace(target);
+    firstItems = orderedListItems(workspace.listItems.filter((item) => item.listId === firstList.id));
+    expect(firstItems.map((item) => item.disciplineId)).toEqual([redes.id, portugues.id, matematica.id]);
+
+    await applySuggestedOrder(target, firstList.id);
+    await restoreOriginalOrder(target, firstList.id);
     workspace = await loadWorkspace(target);
     firstItems = orderedListItems(workspace.listItems.filter((item) => item.listId === firstList.id));
     expect(firstItems.map((item) => item.disciplineId)).toEqual([redes.id, portugues.id, matematica.id]);
@@ -173,4 +190,79 @@ describe('sessões concorrentes', () => {
     expect(workspace.sessions).toHaveLength(1);
     expect(workspace.sessions[0].status).toBe('concluida');
   });
+});
+
+it('exclui a lista ativa e preserva a disciplina e a cor dos registros vinculados', async () => {
+  const target = testDatabase('exclusao');
+  const list = await createList(target, 'Concursos', '#123456');
+  const discipline = await createDiscipline(target, 'Redes', 'exatas');
+  await addDisciplineToList(target, list.id, discipline.id);
+  await completeTutorial(target);
+  const session = await startSession(target, list.id, {
+    topic: 'Modelo OSI', disciplineId: discipline.id, freeDiscipline: '', type: 'teorica',
+  });
+  await expect(deleteList(target, list.id)).rejects.toThrow('Conclua a sessão');
+  await completeSession(target, session.id, 'teorica', 'Notas', null, null);
+
+  await deleteList(target, list.id);
+  const workspace = await loadWorkspace(target);
+  expect(workspace.activeListId).toBeNull();
+  expect(workspace.lists).toEqual([]);
+  expect(workspace.listItems).toEqual([]);
+  expect(workspace.disciplines).toEqual([discipline]);
+  expect(workspace.sessions[0]).toMatchObject({
+    listId: list.id, disciplineId: discipline.id, deletedListColor: '#123456', notes: 'Notas',
+  });
+});
+
+it('apaga listas, histórico, preferências e sessões do armazenamento local', async () => {
+  const target = testDatabase('limpeza');
+  const list = await createList(target, 'Concursos');
+  const discipline = await createDiscipline(target, 'Redes', 'exatas');
+  await addDisciplineToList(target, list.id, discipline.id);
+  await completeTutorial(target);
+  const session = await startSession(target, list.id, {
+    topic: 'Modelo OSI', disciplineId: discipline.id, freeDiscipline: '', type: 'teorica',
+  });
+  await completeSession(target, session.id, 'teorica', 'Notas', null, null);
+
+  await clearWorkspace(target);
+
+  await expect(loadWorkspace(target)).resolves.toEqual({
+    disciplines: [],
+    lists: [],
+    listItems: [],
+    sessions: [],
+    activeListId: null,
+    tutorialCompleted: false,
+  });
+});
+
+
+it('salva detalhes, nova disciplina, ordem e pendência em uma única configuração', async () => {
+  const target = testDatabase('configuracao-completa');
+  const list = await createList(target, 'Original', '#111111');
+  const discipline = {
+    id: crypto.randomUUID(),
+    name: 'Redes',
+    category: 'exatas' as const,
+    color: '#a1b2c3',
+    createdAt: 1,
+  };
+  const item = {
+    id: crypto.randomUUID(),
+    listId: list.id,
+    disciplineId: discipline.id,
+    position: 0,
+    originalPosition: 0,
+  };
+
+  await saveListConfiguration(
+    target, list.id, 'Concursos', '#123456', [item], [discipline], item.id,
+  );
+
+  const workspace = await loadWorkspace(target);
+  expect(workspace.lists[0]).toMatchObject({ name: 'Concursos', color: '#123456', pendingItemId: item.id });
+  expect(workspace.disciplines[0]).toMatchObject({ id: discipline.id, name: 'Redes', color: '#a1b2c3' });
+  expect(workspace.listItems).toEqual([item]);
 });

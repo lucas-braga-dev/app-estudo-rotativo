@@ -1,31 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { Discipline, SessionType, StudyList, StudySession } from '../domain/models';
 import { historyOrder, localDateTime, normalizeSearch } from '../domain/sessions';
 import { database } from '../storage/database';
 import { completeSession, correctSession, saveDraft, saveDraftInterval, startSession } from '../storage/sessions';
 import type { Workspace } from '../storage/workspace';
+import Modal from './Modal';
 
 const typeLabels = { teorica: 'Teoria', pratica: 'Prática' };
-
-function SessionDialog({ title, onClose, children }: {
-  title: string; onClose: () => void; children: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return (
-    <dialog ref={ref} aria-label={title} onCancel={onClose}>
-      <div className="row session-heading">
-        <h2>{title}</h2>
-        <button type="button" onClick={onClose}>Fechar</button>
-      </div>
-      {children}
-    </dialog>
-  );
-}
 
 function TypeField({ type, onChange, required }: {
   type: SessionType | null; onChange: (type: SessionType | null) => void; required?: boolean;
@@ -82,7 +63,7 @@ export function StartSession({ list, disciplines, pending, history, onClose }: {
   const { error, saving, submit } = useSessionSubmit();
 
   return (
-    <SessionDialog title="Iniciar sessão" onClose={onClose}>
+    <Modal title="Iniciar sessão" onClose={onClose}>
       <form className="session-form" onSubmit={(event) => void submit(event, async () => {
         await startSession(database, list.id, {
           topic, type, disciplineId: discipline?.id ?? null, freeDiscipline: name,
@@ -110,7 +91,7 @@ export function StartSession({ list, disciplines, pending, history, onClose }: {
         {error && <p role="alert" className="error">{error}</p>}
         <button className="primary" disabled={saving}>Iniciar estudo</button>
       </form>
-    </SessionDialog>
+    </Modal>
   );
 }
 
@@ -211,15 +192,18 @@ function HistoryDetail({ session, workspace, onClose }: {
   const seconds = session.endedAt ? Math.floor((Date.parse(session.endedAt) - Date.parse(session.startedAt)) / 1000) : null;
 
   return (
-    <SessionDialog title="Detalhes da sessão" onClose={onClose}>
+    <Modal title="Detalhes da sessão" onClose={onClose}>
       <h3>{session.topic}</h3>
+      <section className="history-notes" aria-label="Notas">
+        <h4>Notas</h4>
+        <p className="session-notes">{session.notes || 'Sem notas'}</p>
+      </section>
       <dl>
         <dt>Disciplina</dt><dd>{sessionDiscipline(session, workspace)}</dd>
         <dt>Tipo</dt><dd>{session.type ? typeLabels[session.type] : 'Sem tipo'}</dd>
         <dt>Início</dt><dd>{formatTime(session.startedAt, session.startOffset)}</dd>
         {session.endedAt && session.endOffset !== null && <><dt>Término</dt><dd>{formatTime(session.endedAt, session.endOffset)}</dd></>}
         {seconds !== null && <><dt>Duração</dt><dd>{Math.floor(seconds / 60)} min {seconds % 60} s</dd></>}
-        <dt>Notas</dt><dd className="session-notes">{session.notes || 'Sem notas'}</dd>
       </dl>
       {!correcting && <button type="button" onClick={() => setCorrecting(true)}>Corrigir horários</button>}
       {correcting && (
@@ -232,7 +216,7 @@ function HistoryDetail({ session, workspace, onClose }: {
           <button className="primary" disabled={saving}>Salvar horários</button>
         </form>
       )}
-    </SessionDialog>
+    </Modal>
   );
 }
 
@@ -270,7 +254,8 @@ export function SessionHistory({ workspace }: { workspace: Workspace }) {
         {results.map((session) => {
           const list = workspace.lists.find((item) => item.id === session.listId);
           const subject = workspace.disciplines.find((item) => item.id === session.disciplineId);
-          const stripe = list && subject ? `linear-gradient(90deg, ${list.color} 45%, ${subject.color} 45%)` : '#727780';
+          const listColor = list?.color ?? session.deletedListColor;
+          const stripe = listColor && subject ? `linear-gradient(90deg, ${listColor} 45%, ${subject.color} 45%)` : '#727780';
           return (
             <button className="history-record" type="button" key={session.id} onClick={() => setDetailId(session.id)}>
               {session.topic}

@@ -12,7 +12,7 @@ function discipline(name: string, category: DisciplineCategory, createdAt: numbe
 }
 
 function items(ids: string[]): ListItem[] {
-  return ids.map((id, position) => ({ id, listId: 'lista', disciplineId: id, position }));
+  return ids.map((id, position) => ({ id, listId: 'lista', disciplineId: id, position, originalPosition: position }));
 }
 
 describe('sugestão circular', () => {

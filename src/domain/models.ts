@@ -23,6 +23,7 @@ export interface ListItem {
   listId: string;
   disciplineId: string;
   position: number;
+  originalPosition: number;
 }
 
 export interface StudySession {
@@ -39,6 +40,7 @@ export interface StudySession {
   listId: string | null;
   disciplineId: string | null;
   freeDiscipline: string | null;
+  deletedListColor?: string;
 }
 
 export interface Preference {

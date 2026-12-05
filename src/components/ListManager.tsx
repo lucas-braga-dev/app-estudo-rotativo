@@ -1,125 +1,173 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import type { DisciplineCategory } from '../domain/models';
-import { orderedListItems } from '../domain/rotation';
+import { useEffect, useState, type DragEvent, type FormEvent } from 'react';
+import {
+  BookPlus,
+  ChevronDown,
+  ChevronUp,
+  GripVertical,
+  ListRestart,
+  RotateCcw,
+  Settings,
+  Trash2,
+  WandSparkles,
+} from 'lucide-react';
+import Modal from './Modal';
+import type { Discipline, DisciplineCategory, ListItem, StudyList } from '../domain/models';
+import { orderedListItems, pendingAfterRemoval, suggestCircularOrder } from '../domain/rotation';
 import { database } from '../storage/database';
 import {
-  addDisciplineToList,
-  applySuggestedOrder,
-  createDiscipline,
   createList,
-  moveListItem,
+  deleteList,
   randomColor,
-  removeListItem,
-  restartListRotation,
+  saveListConfiguration,
   selectList,
-  updateDisciplineColor,
-  updateListDetails,
   type Workspace,
 } from '../storage/workspace';
 
 interface ListManagerProps {
   workspace: Workspace;
   onChange: () => Promise<void>;
-  onConfirm: () => Promise<void>;
+  onConfirm?: () => Promise<void>;
   onboarding?: boolean;
 }
 
-export default function ListManager({
-  workspace,
-  onChange,
-  onConfirm,
-  onboarding = false,
-}: ListManagerProps) {
-  const activeList = workspace.lists.find((list) => list.id === workspace.activeListId);
-  const [listName, setListName] = useState('');
-  const [listColor, setListColor] = useState(randomColor);
-  const [newListColor, setNewListColor] = useState(randomColor);
-  const [newListName, setNewListName] = useState('');
+function ListEditor({ activeList, workspace, onChange }: Pick<ListManagerProps, 'workspace' | 'onChange'> & { activeList: StudyList }) {
+  const [listName, setListName] = useState(activeList.name);
+  const [listColor, setListColor] = useState(activeList.color);
+  const [draftItems, setDraftItems] = useState(() => orderedListItems(
+    workspace.listItems.filter((item) => item.listId === activeList.id),
+  ));
+  const [draftDisciplines, setDraftDisciplines] = useState<Discipline[]>(workspace.disciplines);
+  const [pendingItemId, setPendingItemId] = useState(activeList.pendingItemId);
   const [disciplineName, setDisciplineName] = useState('');
   const [category, setCategory] = useState<DisciplineCategory>('humanas');
   const [reuseId, setReuseId] = useState('');
+  const [activePanel, setActivePanel] = useState<'add' | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
 
-  useEffect(() => {
-    setListName(activeList?.name ?? '');
-    setListColor(activeList?.color ?? randomColor());
-    setReuseId('');
-    setError('');
-    setMessage('');
-  }, [activeList?.id]);
-
-  const items = activeList
-    ? orderedListItems(workspace.listItems.filter((item) => item.listId === activeList.id))
-    : [];
+  const items = orderedListItems(draftItems);
   const itemRows = items.map((item) => ({
     item,
-    discipline: workspace.disciplines.find((discipline) => discipline.id === item.disciplineId),
+    discipline: draftDisciplines.find((discipline) => discipline.id === item.disciplineId),
   }));
-  const reusable = workspace.disciplines.filter(
+  const reusable = draftDisciplines.filter(
     (discipline) => !items.some((item) => item.disciplineId === discipline.id),
   );
 
-  async function perform(operation: () => Promise<void>, success?: string) {
-    setBusy(true);
-    setError('');
-    setMessage('');
-    try {
-      await operation();
-      await onChange();
-      if (success) setMessage(success);
-      return true;
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível concluir a alteração.');
-      return false;
-    } finally {
-      setBusy(false);
-    }
+  useEffect(() => {
+    if (!toast) return;
+    const timeout = window.setTimeout(() => setToast(null), 2000);
+    return () => window.clearTimeout(timeout);
+  }, [toast]);
+
+  function notify(text: string) {
+    setToast({ id: Date.now(), text });
   }
 
-  function submitNewList(event: FormEvent) {
-    event.preventDefault();
-    if (navigator.storage?.persist) void navigator.storage.persist().catch(() => false);
-    void perform(async () => {
-      await createList(database, newListName, newListColor);
-    }, 'Lista criada e selecionada.').then((saved) => {
-      if (saved) {
-        setNewListName('');
-        setNewListColor(randomColor());
-      }
-    });
+  function setManualOrder(ordered: ListItem[]) {
+    setDraftItems(ordered.map((item, position) => ({
+      ...item,
+      position,
+      originalPosition: position,
+    })));
+  }
+
+  function appendDiscipline(discipline: Discipline) {
+    const item: ListItem = {
+      id: crypto.randomUUID(),
+      listId: activeList.id,
+      disciplineId: discipline.id,
+      position: items.length,
+      originalPosition: items.length,
+    };
+    setDraftItems([...items, item]);
+    if (!pendingItemId) setPendingItemId(item.id);
+    setActivePanel(null);
+    setError('');
   }
 
   function submitNewDiscipline(event: FormEvent) {
     event.preventDefault();
-    if (!activeList) return;
-    const listId = activeList.id;
-    void perform(async () => {
-      const discipline = await createDiscipline(database, disciplineName, category);
-      await addDisciplineToList(database, listId, discipline.id);
-    }, 'Disciplina cadastrada e incluída na ordem sugerida.').then((saved) => {
-      if (saved) setDisciplineName('');
-    });
+    const name = disciplineName.trim();
+    if (!name) {
+      setError('Informe o nome da disciplina.');
+      return;
+    }
+    const createdAt = Math.max(Date.now(), ...draftDisciplines.map((discipline) => discipline.createdAt + 1));
+    const discipline: Discipline = {
+      id: crypto.randomUUID(),
+      name,
+      category,
+      color: randomColor(),
+      createdAt,
+    };
+    setDraftDisciplines([...draftDisciplines, discipline]);
+    appendDiscipline(discipline);
+    setDisciplineName('');
   }
 
-  function submitListDetails(event: FormEvent) {
+  function dropListItem(event: DragEvent<HTMLTableRowElement>, destinationId: string) {
     event.preventDefault();
-    if (!activeList) return;
-    void perform(
-      () => updateListDetails(database, activeList.id, listName, listColor),
-      'Nome e cor da lista salvos.',
-    );
+    const sourceId = draggedId ?? event.dataTransfer.getData('text/plain');
+    setDraggedId(null);
+    if (!sourceId || sourceId === destinationId) return;
+
+    const orderedIds = items.map((item) => item.id);
+    const sourceIndex = orderedIds.indexOf(sourceId);
+    const destinationIndex = orderedIds.indexOf(destinationId);
+    if (sourceIndex === -1 || destinationIndex === -1) return;
+    orderedIds.splice(sourceIndex, 1);
+    orderedIds.splice(destinationIndex, 0, sourceId);
+    const byId = new Map(items.map((item) => [item.id, item]));
+    setManualOrder(orderedIds.map((id) => byId.get(id)!));
+    notify('Ordem da lista alterada.');
   }
 
-  async function confirm() {
+  function moveItem(itemId: string, direction: -1 | 1) {
+    const ordered = [...items];
+    const index = ordered.findIndex((item) => item.id === itemId);
+    const destination = index + direction;
+    if (index === -1 || destination < 0 || destination >= ordered.length) return;
+    [ordered[index], ordered[destination]] = [ordered[destination], ordered[index]];
+    setManualOrder(ordered);
+    notify('Ordem da lista alterada.');
+  }
+
+  function applySuggestion() {
+    const itemByDiscipline = new Map(items.map((item) => [item.disciplineId, item]));
+    const ordered = suggestCircularOrder(itemRows.map(({ discipline }) => discipline!)).map((discipline, position) => ({
+      ...itemByDiscipline.get(discipline.id)!,
+      position,
+    }));
+    setDraftItems(ordered);
+    notify('Ordem sugerida aplicada.');
+  }
+
+  function restoreOriginal() {
+    setDraftItems([...items]
+      .sort((first, second) => first.originalPosition - second.originalPosition)
+      .map((item, position) => ({ ...item, position })));
+    notify('Ordem original restaurada.');
+  }
+
+  function removeItem(itemId: string) {
+    setPendingItemId(pendingAfterRemoval(items, pendingItemId, itemId));
+    setManualOrder(items.filter((item) => item.id !== itemId));
+  }
+
+  async function saveChanges() {
     setBusy(true);
     setError('');
-    setMessage('');
     try {
-      await onConfirm();
+      await saveListConfiguration(
+        database, activeList.id, listName, listColor, items, draftDisciplines, pendingItemId,
+      );
+      await onChange();
+      notify('Alterações salvas.');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível concluir a configuração.');
+      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar as alterações.');
     } finally {
       setBusy(false);
     }
@@ -127,91 +175,52 @@ export default function ListManager({
 
   return (
     <div className="list-manager">
-      <section className="panel" aria-labelledby="new-list-title">
+      <section className="panel" aria-labelledby="list-details-title">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">Listas reutilizáveis</p>
-            <h2 id="new-list-title">{activeList ? 'Criar outra lista' : 'Crie sua primeira lista'}</h2>
+            <h2 id="list-details-title">Sobre a lista</h2>
           </div>
-          {!onboarding && workspace.lists.length > 0 && (
-            <span className="muted-text">{workspace.lists.length} listas neste aparelho</span>
-          )}
         </div>
-        <form className="inline-form" aria-label="Criar lista" onSubmit={submitNewList}>
-          <label>
-            Nome da lista
-            <input
-              value={newListName}
-              onChange={(event) => setNewListName(event.target.value)}
-              placeholder="Ex.: Concursos"
-              required
-              disabled={busy}
-            />
-          </label>
-          <label className="color-field">
-            Cor da lista
-            <input
-              type="color"
-              value={newListColor}
-              onChange={(event) => setNewListColor(event.target.value)}
-              disabled={busy}
-            />
-          </label>
-          <button className="primary" type="submit" disabled={busy}>
-            Criar e selecionar
-          </button>
-        </form>
+        <div className="inline-form about-list-fields">
+          <input aria-label="Nome da lista" title="Nome da lista" placeholder="Nome da lista"
+            value={listName} onChange={(event) => setListName(event.target.value)} required disabled={busy} />
+          <input className="list-color-input" aria-label="Cor da lista" title="Cor da lista" type="color"
+            value={listColor} onChange={(event) => setListColor(event.target.value)} disabled={busy} />
+        </div>
       </section>
 
-      {(workspace.lists.length > 1 || !activeList) && workspace.lists.length > 0 && (
-        <section className="list-selector" aria-label="Selecionar lista ativa">
-          {workspace.lists.map((list) => (
-            <button
-              key={list.id}
-              type="button"
-              className={list.id === workspace.activeListId ? 'selected' : ''}
-              aria-pressed={list.id === workspace.activeListId}
-              onClick={() => void perform(() => selectList(database, list.id), 'Lista ativa alterada.')}
-              disabled={busy}
-            >
-              <span className="color-dot" style={{ backgroundColor: list.color }} aria-hidden="true" />
-              {list.name}
-              <span className="list-count">
-                {workspace.listItems.filter((item) => item.listId === list.id).length} itens
-              </span>
-            </button>
-          ))}
-        </section>
-      )}
-
-      {activeList && (
-        <>
-          <section className="panel" aria-labelledby="list-details-title">
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">Lista ativa</p>
-                <h2 id="list-details-title">{activeList.name}</h2>
-              </div>
-              <span className="status-badge">Selecionada</span>
+      <div className="editor-grid">
+        <section className="panel discipline-panel" aria-labelledby="new-discipline-title">
+          <div className="section-heading">
+            <div>
+              <h2 id="new-discipline-title">Disciplinas</h2>
+              <p className="muted-text">Cadastre, organize e edite as disciplinas desta lista.</p>
             </div>
-            <form className="inline-form" aria-label="Detalhes da lista" onSubmit={submitListDetails}>
-              <label>
-                Nome da lista
-                <input value={listName} onChange={(event) => setListName(event.target.value)} required disabled={busy} />
-              </label>
-              <label className="color-field">
-                Cor da lista
-                <input type="color" value={listColor} onChange={(event) => setListColor(event.target.value)} disabled={busy} />
-              </label>
-              <button type="submit" disabled={busy}>Salvar detalhes</button>
-            </form>
-          </section>
+            <span className="status-badge">{items.length} {items.length === 1 ? 'disciplina' : 'disciplinas'}</span>
+          </div>
 
-          <div className="editor-grid">
-            <section className="panel" aria-labelledby="new-discipline-title">
-              <p className="eyebrow">Cadastro compartilhado</p>
-              <h2 id="new-discipline-title">Adicionar disciplina</h2>
-              <p className="muted-text">A mesma disciplina pode ser reutilizada em outras listas, mantendo identidade e cor.</p>
+          <div className="discipline-toolbar" aria-label="Ações das disciplinas">
+            <button type="button" className="icon-button toolbar-icon" aria-label="Adicionar a disciplina" title="Adicionar a disciplina"
+              aria-expanded={activePanel === 'add'} aria-controls="add-discipline-panel"
+              onClick={() => setActivePanel((panel) => panel === 'add' ? null : 'add')}>
+              <BookPlus aria-hidden="true" />
+            </button>
+            <button type="button" className="icon-button toolbar-icon" aria-label="Ordem sugerida" title="Ordem sugerida"
+              onClick={applySuggestion} disabled={busy || items.length < 2}>
+              <WandSparkles aria-hidden="true" />
+            </button>
+            <button type="button" className="icon-button toolbar-icon" aria-label="Voltar à ordem original" title="Voltar à ordem original"
+              onClick={restoreOriginal} disabled={busy || items.length < 2}>
+              <RotateCcw aria-hidden="true" />
+            </button>
+            <button type="button" className="icon-button toolbar-icon" aria-label="Reiniciar rotação pelo primeiro" title="Reiniciar rotação pelo primeiro"
+              onClick={() => { setPendingItemId(items[0]?.id ?? null); notify('Rotação reiniciada pelo primeiro item.'); }} disabled={busy || items.length === 0}>
+              <ListRestart aria-hidden="true" />
+            </button>
+          </div>
+
+          {activePanel === 'add' && (
+            <div className="discipline-subpanel" id="add-discipline-panel">
               <form className="stacked-form" aria-label="Cadastrar disciplina" onSubmit={submitNewDiscipline}>
                 <label>
                   Nome da disciplina
@@ -239,13 +248,10 @@ export default function ListManager({
                   aria-label="Reutilizar disciplina"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    if (reuseId) {
-                      void perform(
-                        () => addDisciplineToList(database, activeList.id, reuseId),
-                        'Disciplina reutilizada sem criar um novo cadastro.',
-                      ).then((saved) => {
-                        if (saved) setReuseId('');
-                      });
+                    const discipline = draftDisciplines.find((candidate) => candidate.id === reuseId);
+                    if (discipline) {
+                      appendDiscipline(discipline);
+                      setReuseId('');
                     }
                   }}
                 >
@@ -261,87 +267,208 @@ export default function ListManager({
                   <button type="submit" disabled={busy || !reuseId}>Adicionar à lista</button>
                 </form>
               )}
-            </section>
+            </div>
+          )}
 
-            <section className="panel sequence-panel" aria-labelledby="sequence-title">
-              <div className="section-heading">
-                <div>
-                  <p className="eyebrow">Rotação circular</p>
-                  <h2 id="sequence-title">Revise a sequência</h2>
-                </div>
-                <span className="status-badge">{items.length} {items.length === 1 ? 'disciplina' : 'disciplinas'}</span>
-              </div>
-              <p className="muted-text">A sugestão distribui Humanas e Exatas. Subir ou descer preserva a disciplina que está na vez.</p>
-              <div className="sequence-actions">
-                <button type="button" onClick={() => void perform(() => applySuggestedOrder(database, activeList.id), 'Ordem sugerida aplicada.')} disabled={busy || items.length < 2}>
-                  Aplicar ordem sugerida
-                </button>
-                <button type="button" onClick={() => void perform(() => restartListRotation(database, activeList.id), 'Rotação reiniciada pelo primeiro item.')} disabled={busy || items.length === 0}>
-                  Reiniciar pelo primeiro
-                </button>
-              </div>
-
-              {itemRows.length === 0 ? (
-                <div className="empty-state">
-                  <strong>Esta lista ainda não tem disciplinas.</strong>
-                  <p>{onboarding ? 'Cadastre ao menos uma para liberar o Início.' : 'Cadastre uma nova ou reutilize uma disciplina já existente.'}</p>
-                </div>
-              ) : (
-                <ol className="sequence-list">
+          {itemRows.length === 0 ? (
+            <div className="empty-state">
+              <strong>Esta lista ainda não tem disciplinas.</strong>
+              <p>Use “Adicionar a disciplina” para cadastrar uma nova ou reutilizar uma existente.</p>
+            </div>
+          ) : (
+            <div className="discipline-table-scroll">
+              <table className="discipline-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Ordem</th>
+                    <th scope="col">Disciplina</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Cor</th>
+                    <th scope="col"><span className="visually-hidden">Ações</span></th>
+                  </tr>
+                </thead>
+                <tbody>
                   {itemRows.map(({ item, discipline }, index) => {
                     if (!discipline) return null;
-                    const pending = item.id === activeList.pendingItemId;
+                    const pending = item.id === pendingItemId;
                     return (
-                      <li key={item.id} data-testid="sequence-item">
-                        <span className="sequence-number" aria-hidden="true">{index + 1}</span>
-                        <div className="discipline-info">
-                          <strong>{discipline.name}</strong>
-                          <span>{discipline.category === 'humanas' ? 'Humanas' : 'Exatas'}</span>
-                          {pending && <span className="pending-badge">Próxima</span>}
-                        </div>
-                        <label className="discipline-color">
-                          <span>Cor de {discipline.name}</span>
-                          <input
-                            type="color"
-                            value={discipline.color}
-                            onChange={(event) => void perform(() => updateDisciplineColor(database, discipline.id, event.target.value), 'Cor da disciplina salva em todas as listas.')}
-                            disabled={busy}
-                          />
-                        </label>
-                        <div className="item-actions">
-                          <button type="button" onClick={() => void perform(() => moveListItem(database, activeList.id, item.id, -1))} disabled={busy || index === 0} aria-label={`Mover ${discipline.name} para cima`}>
-                            Subir
-                          </button>
-                          <button type="button" onClick={() => void perform(() => moveListItem(database, activeList.id, item.id, 1))} disabled={busy || index === itemRows.length - 1} aria-label={`Mover ${discipline.name} para baixo`}>
-                            Descer
-                          </button>
-                          <button type="button" className="danger" onClick={() => void perform(() => removeListItem(database, activeList.id, item.id), 'Disciplina removida da lista. O cadastro compartilhado foi mantido.')} disabled={busy} aria-label={`Remover ${discipline.name} da lista`}>
-                            Remover
-                          </button>
-                        </div>
-                      </li>
+                      <tr
+                        key={item.id}
+                        data-testid="sequence-item"
+                        className={`${pending ? 'pending-row' : ''} ${draggedId === item.id ? 'dragging-row' : ''}`.trim()}
+                        draggable={!busy}
+                        onDragStart={(event) => {
+                          setDraggedId(item.id);
+                          event.dataTransfer.effectAllowed = 'move';
+                          event.dataTransfer.setData('text/plain', item.id);
+                        }}
+                        onDragEnd={() => setDraggedId(null)}
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = 'move';
+                        }}
+                        onDrop={(event) => dropListItem(event, item.id)}
+                      >
+                        <td>
+                          <div className="order-cell" title="Arraste a linha para reordenar">
+                            <GripVertical aria-hidden="true" />
+                            <span>{index + 1}</span>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="discipline-info">
+                            <strong>{discipline.name}</strong>
+                            {pending && <span className="pending-badge">Próxima</span>}
+                          </div>
+                        </td>
+                        <td>{discipline.category === 'humanas' ? 'Humanas' : 'Exatas'}</td>
+                        <td>
+                          <label className="discipline-color">
+                            <span>Cor de {discipline.name}</span>
+                            <input
+                              type="color"
+                              value={discipline.color}
+                              onChange={(event) => setDraftDisciplines(draftDisciplines.map((candidate) => candidate.id === discipline.id
+                                ? { ...candidate, color: event.target.value }
+                                : candidate))}
+                              disabled={busy}
+                            />
+                          </label>
+                        </td>
+                        <td>
+                          <div className="item-actions">
+                            <button type="button" className="icon-button" onClick={() => moveItem(item.id, -1)} disabled={busy || index === 0} aria-label={`Mover ${discipline.name} para cima`} title="Mover para cima">
+                              <ChevronUp aria-hidden="true" />
+                            </button>
+                            <button type="button" className="icon-button" onClick={() => moveItem(item.id, 1)} disabled={busy || index === itemRows.length - 1} aria-label={`Mover ${discipline.name} para baixo`} title="Mover para baixo">
+                              <ChevronDown aria-hidden="true" />
+                            </button>
+                            <button type="button" className="icon-button danger" onClick={() => removeItem(item.id)} disabled={busy} aria-label={`Remover ${discipline.name} da lista`} title="Remover da lista">
+                              <Trash2 aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
                     );
                   })}
-                </ol>
-              )}
-            </section>
-          </div>
-
-          <div className="feedback" aria-live="polite">
-            {message && <p className="success" role="status">{message}</p>}
-            {error && <p className="error" role="alert">{error}</p>}
-          </div>
-
-          <div className="confirm-bar">
-            <div>
-              <strong>{onboarding ? 'Tudo pronto para começar?' : 'Confirmar uso desta lista'}</strong>
-              <p>{onboarding ? 'Uma disciplina é suficiente. Você poderá editar a lista depois.' : 'A disciplina “Próxima” será mantida ao abrir o Início.'}</p>
+                </tbody>
+              </table>
             </div>
-            <button className="primary" type="button" onClick={() => void confirm()} disabled={busy || (onboarding && items.length === 0)}>
-              {onboarding ? 'Concluir configuração e abrir o Início' : 'Confirmar lista e ir ao Início'}
-            </button>
+          )}
+        </section>
+      </div>
+
+      {error && <div className="feedback"><p className="error" role="alert">{error}</p></div>}
+      <div className="editor-footer">
+        <button className="primary" type="button" disabled={busy} onClick={() => void saveChanges()}>
+          Salvar alterações
+        </button>
+      </div>
+      {toast && <p className="toast" role="status" key={toast.id}>{toast.text}</p>}
+    </div>
+  );
+}
+
+type ListAction = { type: 'select' | 'edit' | 'delete'; listId: string };
+
+export default function ListManager({ workspace, onChange, onConfirm, onboarding }: ListManagerProps) {
+  const [name, setName] = useState('');
+  const [action, setAction] = useState<ListAction | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const activeList = workspace.lists.find((list) => list.id === workspace.activeListId);
+  const actionList = workspace.lists.find((list) => list.id === action?.listId);
+
+  function openAction(next: ListAction | null) {
+    setError('');
+    setAction(next);
+  }
+
+  async function perform(operation: () => Promise<void>) {
+    setBusy(true);
+    setError('');
+    try {
+      await operation();
+      await onChange();
+      return true;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível concluir a alteração.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function submitNewList(event: FormEvent) {
+    event.preventDefault();
+    if (navigator.storage?.persist) void navigator.storage.persist().catch(() => false);
+    void perform(async () => {
+      await createList(database, name, randomColor(), undefined, { activate: false });
+    }).then((saved) => {
+      if (saved) setName('');
+    });
+  }
+
+  return (
+    <div className="list-manager">
+      <form className="panel create-list-form" aria-label="Criar lista" onSubmit={submitNewList}>
+        <label>Nome da lista
+          <input value={name} onChange={(event) => setName(event.target.value)}
+            placeholder="Ex.: Concursos" required disabled={busy} />
+        </label>
+        <button className="primary" type="submit" disabled={busy}>Criar</button>
+      </form>
+      {!action && error && <p className="error" role="alert">{error}</p>}
+
+      <section aria-labelledby="saved-lists-title">
+        <h2 id="saved-lists-title">Suas listas</h2>
+        {workspace.lists.length === 0 ? <p className="muted">Você ainda não criou uma lista.</p> : (
+          <div className="saved-lists" role="group" aria-label="Selecionar lista ativa">
+            {workspace.lists.map((list) => (
+              <div className="panel saved-list" key={list.id}>
+                <label className="saved-list-choice">
+                  <input type="radio" name="active-list" checked={list.id === activeList?.id} disabled={busy}
+                    onChange={() => openAction({ type: 'select', listId: list.id })} />
+                  <span>{list.name}</span>
+                </label>
+                <button type="button" className="list-icon" aria-label={`Configurar ${list.name}`}
+                  title="Configurar lista" onClick={() => openAction({ type: 'edit', listId: list.id })} disabled={busy}>
+                  <Settings aria-hidden="true" />
+                </button>
+                <button type="button" className="list-icon danger" aria-label={`Excluir ${list.name}`}
+                  title="Excluir lista" onClick={() => openAction({ type: 'delete', listId: list.id })} disabled={busy}>
+                  <Trash2 aria-hidden="true" />
+                </button>
+              </div>
+            ))}
           </div>
-        </>
+        )}
+      </section>
+
+      {onboarding && (
+        <button className="primary" type="button" onClick={() => void perform(async () => { await onConfirm?.(); })}
+          disabled={busy || !workspace.listItems.some((item) => item.listId === activeList?.id)}>
+          Concluir configuração e abrir o Início
+        </button>
+      )}
+      {action?.type === 'edit' && actionList && (
+        <Modal title={`Configurar ${actionList.name}`} onClose={() => openAction(null)} className="list-editor-modal">
+          <ListEditor key={actionList.id} activeList={actionList} workspace={workspace} onChange={onChange} />
+        </Modal>
+      )}
+      {action && action.type !== 'edit' && actionList && (
+        <Modal title={action.type === 'select' ? 'Selecionar lista' : 'Excluir lista'} onClose={() => openAction(null)}>
+          <p>{action.type === 'select'
+            ? `Usar “${actionList.name}” como lista ativa?`
+            : `Excluir “${actionList.name}” e sua sequência? As disciplinas cadastradas e o histórico serão preservados.`}</p>
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className={action.type === 'select' ? 'primary' : 'danger confirmation-button'} type="button" disabled={busy}
+            onClick={() => void perform(() => action.type === 'select'
+              ? selectList(database, actionList.id)
+              : deleteList(database, actionList.id)).then((saved) => { if (saved) openAction(null); })}>
+            {action.type === 'select' ? 'OK' : 'Excluir'}
+          </button>
+        </Modal>
       )}
     </div>
   );

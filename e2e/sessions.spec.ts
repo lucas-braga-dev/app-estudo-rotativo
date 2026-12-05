@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addDiscipline, createList, finishTutorial } from './list-flow';
+import { addDiscipline, createList, finishTutorial, selectList, setupList } from './list-flow';
 
 async function openSession(page: Page, topic: string, discipline?: string) {
   await page.getByRole('button', { name: /Iniciar (sessão|avulsa)/ }).click();
@@ -11,7 +11,7 @@ async function openSession(page: Page, topic: string, discipline?: string) {
 
 test('retoma notas, bloqueia outra aba, corrige meia-noite e preserva a vez no estudo antecipado', async ({ page, context }) => {
   await page.goto('/');
-  await createList(page, 'Concursos');
+  await setupList(page, 'Concursos');
   await addDiscipline(page, 'Redes', 'exatas');
   await addDiscipline(page, 'Português', 'humanas');
   await finishTutorial(page);
@@ -57,6 +57,12 @@ test('retoma notas, bloqueia outra aba, corrige meia-noite e preserva a vez no e
   const detail = page.getByRole('dialog', { name: 'Detalhes da sessão' });
   await expect(detail.getByText('30 min 0 s')).toBeVisible();
   await expect(detail.getByText('x'.repeat(500))).toBeVisible();
+  const notesBlock = detail.locator('.history-notes');
+  await expect(notesBlock).toBeVisible();
+  await expect(notesBlock).toHaveCSS('background-color', 'rgb(240, 244, 239)');
+  const notesBox = await notesBlock.boundingBox();
+  const detailsBox = await detail.locator('dl').boundingBox();
+  expect(notesBox!.y).toBeLessThan(detailsBox!.y);
   await detail.getByRole('button', { name: 'Corrigir horários' }).click();
   await detail.getByLabel('Término').fill('2026-11-25T00:25');
   await detail.getByRole('button', { name: 'Salvar horários' }).click();
@@ -69,12 +75,13 @@ test('retoma notas, bloqueia outra aba, corrige meia-noite e preserva a vez no e
 
 test('registra avulsa com nome livre em uma lista vazia', async ({ page }) => {
   await page.goto('/');
-  await createList(page, 'Inicial');
+  await setupList(page, 'Inicial');
   await addDiscipline(page, 'Redes', 'exatas');
   await finishTutorial(page);
   await page.getByRole('button', { name: 'Listas', exact: true }).click();
   await createList(page, 'Vazia');
-  await page.getByRole('button', { name: 'Confirmar lista e ir ao Início' }).click();
+  await selectList(page, 'Vazia');
+  await page.getByRole('button', { name: 'Início', exact: true }).click();
   const start = await openSession(page, 'Cores complementares', 'Pintura');
   await start.getByRole('button', { name: 'Iniciar estudo' }).click();
   await page.getByRole('region', { name: 'Sessão em andamento' }).getByRole('combobox', { name: 'Tipo', exact: true }).selectOption('pratica');

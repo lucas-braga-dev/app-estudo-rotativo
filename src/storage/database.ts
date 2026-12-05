@@ -31,6 +31,12 @@ export class EstudoRotativoDatabase extends Dexie {
       ...versionOneStores,
       preferences: '&key',
     });
+    this.version(3).stores({
+      ...versionOneStores,
+      preferences: '&key',
+    }).upgrade((transaction) => transaction.table('listItems').toCollection().modify((item: ListItem) => {
+      item.originalPosition ??= item.position;
+    }));
   }
 }
 

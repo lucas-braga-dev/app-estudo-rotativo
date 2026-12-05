@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { cp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { addDiscipline, createList, finishTutorial, setDisciplineColor } from './list-flow';
+import { addDiscipline, configureList, finishTutorial, setDisciplineColor, setupList } from './list-flow';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const distribution = path.join(root, 'dist');
@@ -22,7 +22,7 @@ test('preserva tutorial, lista, rotação, cores, histórico e sessão aberta ao
   await useBuild('pwa-v1');
   await page.goto('/');
   await expect(page.getByTestId('build-version')).toHaveText('Build w2-v1');
-  await createList(page, 'Concursos');
+  await setupList(page, 'Concursos');
   await addDiscipline(page, 'Redes', 'exatas');
   await addDiscipline(page, 'Português', 'humanas');
   await setDisciplineColor(page, 'Português', '#a1b2c3');
@@ -75,7 +75,8 @@ test('preserva tutorial, lista, rotação, cores, histórico e sessão aberta ao
   await page.getByRole('button', { name: 'Concluir sessão' }).click();
   await expect(page.getByRole('heading', { name: 'Redes', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Listas', exact: true }).click();
-  await expect(page.getByRole('form', { name: 'Detalhes da lista' }).getByLabel('Nome da lista')).toHaveValue('Concursos');
+  await configureList(page, 'Concursos');
+  await expect(page.getByRole('dialog').getByLabel('Nome da lista', { exact: true })).toHaveValue('Concursos');
   await expect(page.getByLabel('Cor de Português', { exact: true })).toHaveValue('#a1b2c3');
   await expect(page.getByTestId('sequence-item').filter({ hasText: 'Redes' })).toContainText('Próxima');
   expect(externalRequests).toEqual([]);

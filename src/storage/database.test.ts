@@ -40,22 +40,25 @@ describe('armazenamento local', () => {
 
     expect(restored).toEqual([saved]);
     expect(restored[0].id).toBe(saved.id);
-    expect(secondConnection.verno).toBe(2);
+    expect(secondConnection.verno).toBe(3);
     secondConnection.close();
   });
 
-  it('migra da versão 1 para a 2 sem alterar o registro existente', async () => {
+  it('migra da versão 1 sem alterar o registro e preserva a ordem original da lista', async () => {
     const name = testName('migracao');
     const legacy = await openLegacyDatabase(name);
     const saved = buildSmokeSession(Date.UTC(2026, 11, 3, 12));
+    const listItem = { id: 'item-1', listId: 'lista-1', disciplineId: 'disciplina-1', position: 2 };
     await legacy.table('sessions').add(saved);
+    await legacy.table('listItems').add(listItem);
     legacy.close();
 
     const migrated = new EstudoRotativoDatabase(name);
     await migrated.open();
 
-    expect(migrated.verno).toBe(2);
+    expect(migrated.verno).toBe(3);
     expect(await migrated.sessions.get(saved.id)).toEqual(saved);
+    expect(await migrated.listItems.get(listItem.id)).toEqual({ ...listItem, originalPosition: 2 });
     expect(await migrated.preferences.count()).toBe(0);
     migrated.close();
   });
