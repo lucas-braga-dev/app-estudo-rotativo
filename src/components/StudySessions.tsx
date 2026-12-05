@@ -109,6 +109,7 @@ function IntervalFields({ start, end, onStart, onEnd }: {
 export function OpenSession({ session, discipline, onComplete }: {
   session: StudySession; discipline: string; onComplete: () => void;
 }) {
+  const [ending, setEnding] = useState(false);
   const [draft, setDraft] = useState<Partial<Pick<StudySession, 'notes' | 'type'>>>({});
   const notes = draft.notes ?? session.notes;
   const type = draft.type === undefined ? session.type : draft.type;
@@ -129,44 +130,55 @@ export function OpenSession({ session, discipline, onComplete }: {
   }
 
   return (
-    <section className="card study in-progress" aria-label="Sessão em andamento">
-      <h2>Sessão em andamento</h2>
-      <h3>{session.topic}</h3>
-      <p>{discipline} · Início em {formatTime(session.startedAt, session.startOffset)}</p>
-      <p className="muted">Conclua esta sessão para iniciar outra, trocar de lista ou editar a sequência.</p>
-      <form className="session-form" onSubmit={(event) => void submit(event, async () => {
-        const startChange = correcting && start !== originalStart ? start : null;
-        const savedEnd = session.endedAt && session.endOffset !== null
-          ? localDateTime(session.endedAt, session.endOffset) : null;
-        const endChange = correcting && end !== savedEnd ? end : null;
-        await completeSession(database, session.id, type, notes, startChange, endChange, !correcting);
-        onComplete();
-      })}>
-        <TypeField type={type} onChange={(value) => persistDraft({ type: value })} required />
-        <label>Notas
-          <textarea rows={4} maxLength={500} value={notes}
-            onChange={(event) => persistDraft({ notes: event.target.value })} />
-        </label>
-        <span className="muted">{notes.length}/500 caracteres</span>
-        {draftError && <p role="alert" className="error">{draftError} <button type="button" onClick={() => persistDraft(draft)}>Salvar rascunho</button></p>}
-        <button type="button" onClick={() => {
-          const now = new Date();
-          if (!end) setEnd(localDateTime(now.toISOString(), now.getTimezoneOffset()));
-          setCorrecting(!correcting);
-        }}>{correcting ? 'Usar horários automáticos' : 'Corrigir intervalo'}</button>
-        {correcting && <IntervalFields start={start} end={end}
-          onStart={(value) => { setStart(value); setIntervalSaved(false); }}
-          onEnd={(value) => { setEnd(value); setIntervalSaved(false); }} />}
-        {error && <p role="alert" className="error">{error}</p>}
-        {correcting && <button type="button" disabled={saving || !start || !end}
-          onClick={(event) => void submit(event, async () => {
-            await saveDraftInterval(database, session.id, start === originalStart ? null : start, end);
-            setIntervalSaved(true);
-          })}>Salvar intervalo</button>}
-        {correcting && intervalSaved && <p role="status">Intervalo salvo.</p>}
-        <button className="primary" disabled={saving}>Concluir sessão</button>
-      </form>
-    </section>
+    <>
+      <section className="card study planned in-progress" aria-label="Sessão em andamento">
+        <h2>Sessão em andamento</h2>
+        <h3>{session.topic}</h3>
+        <p>{discipline} · Início em {formatTime(session.startedAt, session.startOffset)}</p>
+        <div className="session-action">
+          <button className="primary" type="button" onClick={() => setEnding(true)}>Encerrar a sessão</button>
+        </div>
+      </section>
+      {ending && (
+        <Modal title="Encerrar sessão" onClose={() => setEnding(false)}>
+          <h3>{session.topic}</h3>
+          <p>{discipline} · Início em {formatTime(session.startedAt, session.startOffset)}</p>
+          <p className="muted">Conclua esta sessão para iniciar outra, trocar de lista ou editar a sequência.</p>
+          <form className="session-form" onSubmit={(event) => void submit(event, async () => {
+            const startChange = correcting && start !== originalStart ? start : null;
+            const savedEnd = session.endedAt && session.endOffset !== null
+              ? localDateTime(session.endedAt, session.endOffset) : null;
+            const endChange = correcting && end !== savedEnd ? end : null;
+            await completeSession(database, session.id, type, notes, startChange, endChange, !correcting);
+            onComplete();
+          })}>
+            <TypeField type={type} onChange={(value) => persistDraft({ type: value })} required />
+            <label>Notas
+              <textarea rows={4} maxLength={500} value={notes}
+                onChange={(event) => persistDraft({ notes: event.target.value })} />
+            </label>
+            <span className="muted">{notes.length}/500 caracteres</span>
+            {draftError && <p role="alert" className="error">{draftError} <button type="button" onClick={() => persistDraft(draft)}>Salvar rascunho</button></p>}
+            <button type="button" onClick={() => {
+              const now = new Date();
+              if (!end) setEnd(localDateTime(now.toISOString(), now.getTimezoneOffset()));
+              setCorrecting(!correcting);
+            }}>{correcting ? 'Usar horários automáticos' : 'Corrigir intervalo'}</button>
+            {correcting && <IntervalFields start={start} end={end}
+              onStart={(value) => { setStart(value); setIntervalSaved(false); }}
+              onEnd={(value) => { setEnd(value); setIntervalSaved(false); }} />}
+            {error && <p role="alert" className="error">{error}</p>}
+            {correcting && <button type="button" disabled={saving || !start || !end}
+              onClick={(event) => void submit(event, async () => {
+                await saveDraftInterval(database, session.id, start === originalStart ? null : start, end);
+                setIntervalSaved(true);
+              })}>Salvar intervalo</button>}
+            {correcting && intervalSaved && <p role="status">Intervalo salvo.</p>}
+            <button className="primary" disabled={saving}>Concluir sessão</button>
+          </form>
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -255,7 +267,7 @@ export function SessionHistory({ workspace }: { workspace: Workspace }) {
           const list = workspace.lists.find((item) => item.id === session.listId);
           const subject = workspace.disciplines.find((item) => item.id === session.disciplineId);
           const listColor = list?.color ?? session.deletedListColor;
-          const stripe = listColor && subject ? `linear-gradient(90deg, ${listColor} 45%, ${subject.color} 45%)` : '#727780';
+          const stripe = listColor && subject ? `linear-gradient(90deg, ${listColor} 25%, ${subject.color} 25%)` : '#727780';
           return (
             <button className="history-record" type="button" key={session.id} onClick={() => setDetailId(session.id)}>
               {session.topic}

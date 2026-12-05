@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Folder } from 'lucide-react';
 import { database } from '../storage/database';
 import { clearWorkspace } from '../storage/workspace';
 import Modal from './Modal';

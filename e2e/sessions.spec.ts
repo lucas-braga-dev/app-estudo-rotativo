@@ -23,9 +23,14 @@ test('retoma notas, bloqueia outra aba, corrige meia-noite e preserva a vez no e
   await expect(second.getByRole('region', { name: 'Sessão em andamento' })).toBeVisible();
   await expect(second.getByRole('button', { name: 'Listas', exact: true })).toBeDisabled();
 
-  await page.getByRole('region', { name: 'Sessão em andamento' }).getByRole('combobox', { name: 'Tipo', exact: true }).selectOption('teorica');
-  await page.getByLabel('Notas').fill('x'.repeat(500));
-  await expect(second.getByLabel('Notas')).toBeVisible();
+  const current = page.getByRole('region', { name: 'Sessão em andamento' });
+  await expect(current.getByLabel('Notas')).toHaveCount(0);
+  await current.getByRole('button', { name: 'Encerrar a sessão', exact: true }).click();
+  const ending = page.getByRole('dialog', { name: 'Encerrar sessão' });
+  await ending.getByRole('combobox', { name: 'Tipo', exact: true }).selectOption('teorica');
+  await ending.getByLabel('Notas').fill('x'.repeat(500));
+  await second.getByRole('button', { name: 'Encerrar a sessão', exact: true }).click();
+  await expect(second.getByRole('dialog', { name: 'Encerrar sessão' }).getByLabel('Notas')).toBeVisible();
   await page.waitForFunction(() => new Promise<boolean>((resolve, reject) => {
     const request = indexedDB.open('estudo-rotativo');
     request.onerror = () => reject(request.error);
@@ -39,15 +44,18 @@ test('retoma notas, bloqueia outra aba, corrige meia-noite e preserva a vez no e
     };
   }), undefined, { polling: 50, timeout: 5_000 });
   await page.reload();
-  await expect(page.getByLabel('Notas')).toHaveValue('x'.repeat(500));
-  await page.getByRole('button', { name: 'Corrigir intervalo' }).click();
-  await page.getByRole('region', { name: 'Sessão em andamento' }).getByLabel('Início', { exact: true }).fill('2026-11-24T23:50');
-  await page.getByLabel('Término', { exact: true }).fill('2026-11-24T00:20');
-  await page.getByRole('button', { name: 'Concluir sessão' }).click();
-  await expect(page.getByRole('alert')).toContainText('meia-noite');
-  await page.getByLabel('Término', { exact: true }).fill('2026-11-25T00:20');
-  await page.getByRole('button', { name: 'Concluir sessão' }).click();
+  await page.getByRole('button', { name: 'Encerrar a sessão', exact: true }).click();
+  await expect(ending.getByLabel('Notas')).toHaveValue('x'.repeat(500));
+  await ending.getByRole('button', { name: 'Corrigir intervalo' }).click();
+  await ending.getByLabel('Início', { exact: true }).fill('2026-11-24T23:50');
+  await ending.getByLabel('Término', { exact: true }).fill('2026-11-24T00:20');
+  await ending.getByRole('button', { name: 'Concluir sessão' }).click();
+  await expect(ending.getByRole('alert')).toContainText('meia-noite');
+  await ending.getByLabel('Término', { exact: true }).fill('2026-11-25T00:20');
+  await ending.getByRole('button', { name: 'Concluir sessão' }).click();
   await expect(page.getByRole('heading', { name: 'Redes', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Introdução à lógica' }).locator('.history-stripe'))
+    .toHaveCSS('background-image', /25%/);
   await page.getByLabel('Buscar tópico').fill('LOGICA');
   await page.getByRole('combobox', { name: 'Disciplina estudada' }).selectOption('Português');
   await page.getByLabel('Data de início').fill('2026-11-25');
@@ -84,8 +92,10 @@ test('registra avulsa com nome livre em uma lista vazia', async ({ page }) => {
   await page.getByRole('button', { name: 'Início', exact: true }).click();
   const start = await openSession(page, 'Cores complementares', 'Pintura');
   await start.getByRole('button', { name: 'Iniciar estudo' }).click();
-  await page.getByRole('region', { name: 'Sessão em andamento' }).getByRole('combobox', { name: 'Tipo', exact: true }).selectOption('pratica');
-  await page.getByRole('button', { name: 'Concluir sessão' }).click();
+  await page.getByRole('button', { name: 'Encerrar a sessão', exact: true }).click();
+  const ending = page.getByRole('dialog', { name: 'Encerrar sessão' });
+  await ending.getByRole('combobox', { name: 'Tipo', exact: true }).selectOption('pratica');
+  await ending.getByRole('button', { name: 'Concluir sessão' }).click();
   const record = page.getByRole('button', { name: 'Cores complementares' });
   await expect(record.locator('.history-stripe')).toHaveCSS('background-color', 'rgb(114, 119, 128)');
   await record.click();

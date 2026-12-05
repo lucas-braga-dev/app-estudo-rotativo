@@ -32,6 +32,13 @@ test('exige o tutorial e libera o Início com uma única disciplina após reabri
   expect(nameBox?.y).toBe(colorBox?.y);
   await addDiscipline(page, 'Redes', 'exatas');
   await expect(dialog.locator('.toast')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 480 });
+  expect(await dialog.evaluate((element: HTMLDialogElement) => element.scrollHeight > element.clientHeight)).toBe(true);
+  const closeBeforeScroll = await closeButton.boundingBox();
+  await dialog.evaluate((element: HTMLDialogElement) => { element.scrollTop = element.scrollHeight; });
+  const closeAfterScroll = await closeButton.boundingBox();
+  await expect(closeButton).toBeVisible();
+  expect(closeAfterScroll?.y).toBeCloseTo(closeBeforeScroll!.y, 0);
   await finishTutorial(page);
   await expect(page.getByRole('heading', { name: 'Redes', exact: true })).toBeVisible();
 

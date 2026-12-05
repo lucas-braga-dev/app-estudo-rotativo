@@ -681,7 +681,6 @@ dialog::backdrop {
 }
 
 .study.in-progress {
-  grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
 }
 
@@ -793,6 +792,15 @@ dialog::backdrop {
 
 dialog.list-editor-modal {
   width: min(52rem, calc(100% - 2rem));
+}
+
+.list-editor-modal .session-heading {
+  position: sticky;
+  top: -1.25rem;
+  z-index: 1;
+  margin: -1.25rem -1.25rem 0;
+  padding: 1.25rem 1.25rem 0.75rem;
+  background: var(--surface);
 }
 
 .help-sections {

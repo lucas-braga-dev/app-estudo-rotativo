@@ -43,9 +43,11 @@ test('preserva tutorial, lista, rotação, cores, histórico e sessão aberta ao
   await page.getByRole('button', { name: 'Iniciar sessão' }).click();
   await page.getByRole('dialog', { name: 'Iniciar sessão' }).getByLabel('Tópico', { exact: true }).fill('Modelo OSI');
   await page.getByRole('button', { name: 'Iniciar estudo' }).click();
-  await page.getByRole('region', { name: 'Sessão em andamento' }).getByRole('combobox', { name: 'Tipo', exact: true }).selectOption('teorica');
-  await page.getByLabel('Notas').fill('Revisar camada de transporte.');
-  await page.getByRole('button', { name: 'Concluir sessão' }).click();
+  await page.getByRole('button', { name: 'Encerrar a sessão', exact: true }).click();
+  const firstEnding = page.getByRole('dialog', { name: 'Encerrar sessão' });
+  await firstEnding.getByRole('combobox', { name: 'Tipo', exact: true }).selectOption('teorica');
+  await firstEnding.getByLabel('Notas').fill('Revisar camada de transporte.');
+  await firstEnding.getByRole('button', { name: 'Concluir sessão' }).click();
   await expect(page.getByRole('heading', { name: 'Português', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Iniciar sessão' }).click();
   await page.getByRole('dialog', { name: 'Iniciar sessão' }).getByLabel('Tópico', { exact: true }).fill('Concordância');
@@ -71,8 +73,10 @@ test('preserva tutorial, lista, rotação, cores, histórico e sessão aberta ao
   await page.getByRole('button', { name: 'Modelo OSI' }).click();
   await expect(page.getByRole('dialog').getByText('Revisar camada de transporte.')).toBeVisible();
   await page.getByRole('button', { name: 'Fechar' }).click();
-  await page.getByRole('region', { name: 'Sessão em andamento' }).getByRole('combobox', { name: 'Tipo', exact: true }).selectOption('pratica');
-  await page.getByRole('button', { name: 'Concluir sessão' }).click();
+  await page.getByRole('button', { name: 'Encerrar a sessão', exact: true }).click();
+  const secondEnding = page.getByRole('dialog', { name: 'Encerrar sessão' });
+  await secondEnding.getByRole('combobox', { name: 'Tipo', exact: true }).selectOption('pratica');
+  await secondEnding.getByRole('button', { name: 'Concluir sessão' }).click();
   await expect(page.getByRole('heading', { name: 'Redes', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Listas', exact: true }).click();
   await configureList(page, 'Concursos');
