@@ -1,10 +1,10 @@
 # Product Record Decision (PRD)
 
 **Projeto:** App Estudo Rotativo\
-**Versão:** 0.21\
-**Estado:** Aprovado\
-**Data:** 03/12/2026\
-**BRD de referência:** [BRD 0.18](BRD.md)\
+**Versão:** 0.22\
+**Estado:** Em validação para E5\
+**Data:** 06/12/2026\
+**BRD de referência:** [BRD 0.19 aprovado](BRD.md)\
 **Fontes:** BRD aprovado e decisões sobre plataforma e autonomia técnica registradas na conversa do projeto.
 
 ## 1. O que o sistema deve fazer
@@ -72,7 +72,9 @@ A versão Android para a Play Store e a implantação residencial na LAN ficam p
 - **Fase** — pós-MVP.
 - **Origem** — FL-005, RQ-002, conflito de sincronização.
 - **Regras** — Confirmar que o uso local segue disponível sem conta e que sincronizar requer conta.
+- **Vínculo e lista ativa** — Explicar quais dados serão enviados e que os registros serão preservados. Pedir confirmação antes do primeiro envio. Se a conta estiver sem listas, preservar os nomes e a seleção do aparelho. Caso contrário, importar as listas do aparelho com ` - local`, acrescentando ` 2`, ` 3` e os próximos números quando necessário, e adotar a seleção da conta. Preservar os vínculos de listas, disciplinas e sessões, inclusive entre disciplinas de mesmo nome. Aparelhos vinculados adotam a seleção da conta ao sincronizar. Offline, usam a última seleção conhecida. Se houver sessão aberta, aplicar a troca ao encerrá-la.
 - **Aceite** — Vincular a conta e verificar a sincronização inicial. Para alteração posterior, simular a virada do intervalo semanal, manter o aparelho offline e verificar a chegada da sessão ao segundo aparelho na primeira oportunidade autenticada após reconexão. Editar a mesma sessão offline nos dois aparelhos, reunir as versões e verificar que o estudante consegue escolher uma versão ou corrigir o registro. Concluir duas sessões independentes offline para a mesma vez da lista e verificar ambos os registros com um único avanço. Repetir o envio após perda da resposta e verificar que o registro e a rotação permanecem consistentes.
+- **Aceite do vínculo** — Com três listas na conta e duas no celular sem conta, cancelar o aviso e verificar que os dados permanecem locais. Confirmar o vínculo e verificar cinco listas, os dois sufixos, a lista ativa da conta e os vínculos das sessões e notas. Repetir com conta sem listas, nomes em colisão, falha de envio seguida de nova tentativa e sessão aberta durante uma troca de seleção.
 
 #### RF-009 — Backup e restauração
 
@@ -128,7 +130,13 @@ O projeto parte do zero, sem equipe, stack ou infraestrutura preexistente e sem 
 - Versionar o cache e validar atualização com rascunho conforme RF-010. No pós-MVP, testar também com fila pendente.
 - **Pós-MVP.** Gerar cópias automáticas recuperáveis por estudante no produto. Criar uma cópia consistente da revisão remota após cada sincronização bem-sucedida que altere os dados no servidor. Identificar a cópia pela revisão remota e reprocessar falhas de geração sem duplicá-la. Manter as quatro cópias válidas mais recentes por estudante. Remover a mais antiga somente após confirmar a criação bem-sucedida da nova cópia. Ao restaurar, recuperar apenas os itens ausentes e manter os itens já presentes. Os backups operacionais do provedor atendem à recuperação do ambiente e têm política própria. [Backups do Supabase](https://supabase.com/docs/guides/platform/backups)
 
-- **Pós-MVP.** Ao vincular uma conta, manter IDs e registros do espaço local. Proposta técnica de confirmar o vínculo antes do primeiro envio e preservar os registros locais se a autenticação ou o envio falhar. Se a conta já tiver dados remotos, aplicar as regras de sincronização e manter revisões concorrentes disponíveis. Testar o vínculo após uso offline, com conta nova e conta já usada em outro aparelho.
+- **Pós-MVP.** Aplicar o vínculo conforme RF-008. Preservar IDs e registros locais em falhas de autenticação, envio ou resposta. Se a conta já tiver dados remotos, aplicar as regras de sincronização e manter revisões concorrentes disponíveis.
+
+### Proposta técnica para o primeiro incremento de E5
+
+- Guardar a lista ativa da conta como referência ao ID da lista e associá-la à revisão remota. Manter no aparelho a seleção efetiva para uso offline. Se houver uma sessão aberta, guardar a seleção recebida como pendente até o encerramento e preservar os vínculos dessa sessão.
+- Aplicar a importação inicial em uma operação transacional por conta. Identificar a importação por uma chave de operação persistida antes do envio. Resolver os sufixos no servidor na ordem de cadastro das listas importadas, usando o ID como desempate. Num reenvio, retornar o resultado da primeira aplicação, com os mesmos nomes e IDs. Isso permite recuperar uma resposta perdida sem duplicar listas nem consumir outro sufixo.
+- Gravar localmente a revisão, os nomes recebidos e a seleção em uma transação. Marcar a importação como concluída somente após essa gravação. Validar primeiro com dados fictícios e uma cópia de base anterior, incluindo vínculos e registros existentes. Depois, verificar dois aparelhos e duas contas em homologação.
 
 ### Evoluções futuras de distribuição
 
@@ -217,6 +225,8 @@ Iniciar com E4 e repetir as verificações em E5 antes de publicar cada entrega.
 
 **Homologação local de E4.** Asher confirmou a chegada do código por SMTP, a criação da conta em janela anônima e o acesso à mesma conta em janela normal. Também confirmou a expiração do código, o bloqueio após solicitações repetidas, a saída com preservação dos registros locais e a retomada da confirmação após recarregar a página (`41cd2a7`). Confirmou ainda a edição de nomes de disciplinas (`3578d1a`). A ativação pública de contas segue condicionada à resolução de PT-002.
 
+**Revisão 0.22.** Incorpora as regras de vínculo e lista ativa aprovadas no BRD 0.19 e apresenta a proposta técnica do primeiro incremento de E5. A revisão técnica está em validação.
+
 **Aprovação da revisão 0.21.** Após a revisão final, Asher confirmou os vínculos de lista e disciplina no estudo antecipado. RF-002 cobre a preservação da vez pendente, e RF-003 cobre a sugestão de tipo a partir do histórico da disciplina. As verificações de execução e lançamento continuam previstas no WPRD.
 
 **Revisão 0.21.** Incorpora as regras de primeiro acesso, sessão avulsa, estudo fora da vez e cores de disciplinas para o MVP.
@@ -229,7 +239,7 @@ Iniciar com E4 e repetir as verificações em E5 antes de publicar cada entrega.
 | --- | --- | --- |
 | PT-002 | Validar requisitos de privacidade e proteção de menores no Brasil, incluindo a incidência da aferição etária, da supervisão e do vínculo com responsável nesta PWA. | Define a jornada da conta e as condições de lançamento. Acesso aberto, uso sem conta para a faixa afetada quando permitido, recuperação por e-mail e coleta mínima estão confirmados. Validar as faixas e o mecanismo aplicáveis. |
 | PT-006 | MVP — confirmar ativação do domínio, configurar DNS, validar a primeira compilação na integração Cloudflare–GitHub e validar o HTTPS no subdomínio definido em DT-007. Depois da configuração, inventariar logs e definir o prazo de descarte, fixar versões e matriz de navegadores, definir massa e metas de desempenho. | Decisões de implementação e publicação. A origem estável atende a RF-010. |
-| PT-007 | Pós-MVP — definir alcance da lista selecionada entre aparelhos, plano e região do serviço, compatibilidade do protocolo e metas de recuperação. | Decisões da entrega de sincronização (E5). |
+| PT-007 | Pós-MVP — confirmar plano e região do serviço, compatibilidade do protocolo e metas de recuperação. | O alcance da lista selecionada foi aprovado no BRD 0.19. As demais decisões da E5 seguem abertas. |
 | PT-008 | LAN futura — validar hospedagem HTTP, ambiente do serviço de dados e recuperação de históricos locais. | Decisões da implantação LAN. |
 
 PT-001, PT-003, PT-004 e PT-005 foram encerradas. PT-002 permanece aberta para o enquadramento da conta no pós-MVP e a documentação dos deveres gerais de privacidade da PWA. A avaliação orienta o fluxo de conta e os critérios de lançamento. Conforme o guia da ANPD de 28/10/2026, documentar conjuntamente a probabilidade e a atratividade do uso por menores, a facilidade de acesso e a existência de riscos significativos. No modo local, considerar acesso pelo site e dados que permanecem no navegador. Na conta, avaliar também e-mail, notas livres, sincronização, retenção e acesso indevido. Registrar quais deveres incidem em cada fluxo antes de decidir se é preciso aferir idade ou envolver responsáveis. [Guia da ANPD](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia-fornecedores-de-produtos-ou-servicos-de-tecnologia-da-informacao.pdf)
