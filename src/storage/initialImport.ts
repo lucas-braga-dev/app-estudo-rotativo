@@ -19,7 +19,14 @@ export interface InitialImport {
   payload: ImportSnapshot;
 }
 
-export type ImportState = InitialImport | { accountId: string; completedAt: number };
+export interface CompletedImport {
+  accountId: string;
+  completedAt: number;
+  receivedCursor?: string;
+  lastRevisionReadAt?: number;
+}
+
+export type ImportState = InitialImport | CompletedImport;
 
 // Call after confirmation. An ambiguous response must be retried with the same payload.
 export async function prepareInitialImport(

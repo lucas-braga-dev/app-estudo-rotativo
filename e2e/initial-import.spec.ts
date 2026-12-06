@@ -6,6 +6,7 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
   const ownerId = crypto.randomUUID();
   const email = 'estudante@example.test';
   const requests: Array<{ p_operation_id: string; p_payload: ImportSnapshot }> = [];
+  const readCursors: string[] = [];
 
   await page.exposeFunction('mockSupabase', (pathname: string, input: string) => {
     if (pathname === '/auth/v1/otp') return { json: {} };
@@ -14,6 +15,15 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
         access_token: 'test-access', refresh_token: 'test-refresh', token_type: 'bearer',
         expires_in: 3600, user: { id: ownerId, email },
       } };
+    }
+    if (pathname === '/rest/v1/rpc/read_workspace_changes') {
+      const { p_after: after } = JSON.parse(input) as { p_after: string };
+      readCursors.push(after);
+      if (readCursors.length === 2) return { status: 503, json: {} };
+      const cursor = after === '0' ? '1' : '2';
+      return { json: { version: 1, cursor, hasMore: cursor === '1', revisions: [{
+        revision: cursor, changes: [{ kind: 'activeListId', value: null }],
+      }] } };
     }
     if (pathname !== '/rest/v1/rpc/import_initial_workspace') return { status: 404, json: {} };
     const body = JSON.parse(input) as (typeof requests)[number];
@@ -70,6 +80,16 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
   await expect(page.getByText('Importação inicial concluída em')).toBeVisible();
   expect(requests).toHaveLength(2);
   expect(requests[1]).toEqual(requests[0]);
+
+  const checkRevisions = page.getByRole('button', { name: 'Consultar revisões da conta' });
+  await checkRevisions.click();
+  await expect(page.getByRole('alert')).toContainText('Não foi possível concluir a consulta');
+  await page.reload();
+  await page.getByRole('button', { name: 'Perfil' }).click();
+  await checkRevisions.click();
+  await expect(page.getByText('Última consulta concluída em')).toBeVisible();
+  await expect(page.getByText('As revisões recebidas estão salvas')).toBeVisible();
+  expect(readCursors).toEqual(['0', '1', '1']);
 
   await page.getByRole('button', { name: 'Início', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Lista Lista da conta' })).toBeVisible();

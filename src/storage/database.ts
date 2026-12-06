@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { ImportState } from './initialImport';
+import type { ReceivedRevision } from './workspaceRevisions';
 import type {
   Discipline,
   ListItem,
@@ -24,6 +25,7 @@ export class EstudoRotativoDatabase extends Dexie {
   sessions!: Table<StudySession, string>;
   preferences!: Table<Preference, string>;
   initialImports!: Table<ImportState, string>;
+  receivedRevisions!: Table<ReceivedRevision, [string, string]>;
 
   constructor(name = DATABASE_NAME) {
     super(name);
@@ -41,6 +43,9 @@ export class EstudoRotativoDatabase extends Dexie {
     }));
     this.version(4).stores({
       initialImports: '&accountId',
+    });
+    this.version(5).stores({
+      receivedRevisions: '[accountId+revision]',
     });
   }
 }

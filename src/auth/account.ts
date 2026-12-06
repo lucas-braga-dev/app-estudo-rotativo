@@ -1,6 +1,7 @@
 import { AuthClient, type AuthError } from '@supabase/auth-js';
 import { accountConfig } from './config';
 import type { InitialImport, ImportSnapshot } from '../storage/initialImport';
+import { parseRevisionPage } from '../storage/workspaceRevisions';
 
 const config = accountConfig(import.meta.env);
 
@@ -24,23 +25,28 @@ export function observeAccount(onChange: (account: { id: string; email: string }
   return () => subscription.unsubscribe();
 }
 
-export async function sendInitialImport(operation: InitialImport): Promise<ImportSnapshot> {
+async function accountRpc(accountId: string, name: string, body: object): Promise<unknown> {
   const { data: { session }, error } = await auth().getSession();
-  if (error || !session || session.user.id !== operation.accountId || !config) {
+  if (error || !session || session.user.id !== accountId || !config) {
     throw new Error('A sessão desta conta está indisponível.');
   }
-  const response = await fetch(`${config.origin}/rest/v1/rpc/import_initial_workspace`, {
+  const response = await fetch(`${config.origin}/rest/v1/rpc/${name}`, {
     method: 'POST',
     headers: {
       apikey: config.key,
       Authorization: `Bearer ${session.access_token}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ p_operation_id: operation.operationId, p_payload: operation.payload }),
+    body: JSON.stringify(body),
   });
-  if (!response.ok) throw new Error('Falha na importação inicial.');
+  if (!response.ok) throw new Error('Falha na comunicação com o serviço de sincronização.');
+  return response.json();
+}
 
-  const snapshot: ImportSnapshot | null = await response.json();
+export async function sendInitialImport(operation: InitialImport): Promise<ImportSnapshot> {
+  const snapshot = await accountRpc(operation.accountId, 'import_initial_workspace', {
+    p_operation_id: operation.operationId, p_payload: operation.payload,
+  }) as ImportSnapshot | null;
   if (snapshot?.version !== 1
     || ![snapshot.disciplines, snapshot.lists, snapshot.listItems, snapshot.sessions].every(
       (records) => Array.isArray(records) && records.every((record) => typeof record?.id === 'string'),
@@ -50,6 +56,10 @@ export async function sendInitialImport(operation: InitialImport): Promise<Impor
     throw new Error('Resposta de importação inválida.');
   }
   return snapshot;
+}
+
+export async function readWorkspaceRevisions(accountId: string, after: string) {
+  return parseRevisionPage(await accountRpc(accountId, 'read_workspace_changes', { p_after: after }), after);
 }
 
 export async function requestAccountCode(email: string) {

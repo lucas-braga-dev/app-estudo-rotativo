@@ -10,6 +10,7 @@ import {
 import { applyInitialImport, prepareInitialImport } from './initialImport';
 import { clearWorkspace, createList, loadWorkspace } from './workspace';
 import { completeSession } from './sessions';
+import { parseRevisionPage, receiveWorkspaceRevisions } from './workspaceRevisions';
 
 const databaseNames = new Set<string>();
 
@@ -43,7 +44,7 @@ describe('armazenamento local', () => {
 
     expect(restored).toEqual([saved]);
     expect(restored[0].id).toBe(saved.id);
-    expect(secondConnection.verno).toBe(4);
+    expect(secondConnection.verno).toBe(5);
     secondConnection.close();
   });
 
@@ -59,11 +60,57 @@ describe('armazenamento local', () => {
     const migrated = new EstudoRotativoDatabase(name);
     await migrated.open();
 
-    expect(migrated.verno).toBe(4);
+    expect(migrated.verno).toBe(5);
     expect(await migrated.sessions.get(saved.id)).toEqual(saved);
     expect(await migrated.listItems.get(listItem.id)).toEqual({ ...listItem, originalPosition: 2 });
     expect(await migrated.preferences.count()).toBe(0);
     migrated.close();
+  });
+
+  it('retoma a leitura de revisões após falha sem alterar o espaço de estudo', async () => {
+    const name = testName('revisoes-remotas');
+    const firstConnection = new EstudoRotativoDatabase(name);
+    const list = await createList(firstConnection, 'Nome editado no aparelho');
+    const binding = { accountId: 'conta-a', completedAt: 1 };
+    await firstConnection.initialImports.add(binding);
+
+    const page = (cursor: string, hasMore: boolean) => ({
+      version: 1, cursor, hasMore, revisions: [{
+        revision: cursor,
+        changes: [{ kind: 'lists', id: list.id, value: { ...list, name: 'Nome da conta' } }],
+      }],
+    });
+    await expect(receiveWorkspaceRevisions(firstConnection, binding, async (_account, after) => {
+      if (after !== '0') throw new Error('Rede indisponível');
+      return parseRevisionPage(page('1', true), after);
+    })).rejects.toThrow('Rede indisponível');
+    firstConnection.close();
+
+    const reopened = new EstudoRotativoDatabase(name);
+    const saved = await reopened.initialImports.get(binding.accountId);
+    if (!saved || !('completedAt' in saved)) throw new Error('Vínculo indisponível');
+    expect(saved).toEqual({ ...binding, receivedCursor: '1' });
+    await receiveWorkspaceRevisions(reopened, saved, async (account, after) => {
+      expect(account).toBe(binding.accountId);
+      expect(after).toBe('1');
+      return parseRevisionPage(page('2', false), after);
+    });
+    expect(await reopened.receivedRevisions.count()).toBe(2);
+    expect(await reopened.initialImports.get(binding.accountId)).toMatchObject({
+      receivedCursor: '2', lastRevisionReadAt: expect.any(Number),
+    });
+    expect(await reopened.studyLists.get(list.id)).toEqual(list);
+    await clearWorkspace(reopened);
+    expect(await reopened.receivedRevisions.count()).toBe(0);
+    reopened.close();
+  });
+
+  it('rejeita lacunas, cursores divergentes e páginas sem progresso', () => {
+    expect(() => parseRevisionPage({ version: 1, cursor: '2', hasMore: false, revisions: [{
+      revision: '2', changes: [{ kind: 'activeListId', value: null }],
+    }] }, '0')).toThrow();
+    expect(() => parseRevisionPage({ version: 1, cursor: '1', hasMore: false, revisions: [] }, '0')).toThrow();
+    expect(() => parseRevisionPage({ version: 1, cursor: '0', hasMore: true, revisions: [] }, '0')).toThrow();
   });
 
   it('preserva o envio inicial após reabertura e gravações concorrentes', async () => {

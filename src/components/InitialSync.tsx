@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { sendInitialImport } from '../auth/account';
+import { readWorkspaceRevisions, sendInitialImport } from '../auth/account';
 import { database } from '../storage/database';
-import { applyInitialImport, prepareInitialImport, type ImportState } from '../storage/initialImport';
+import { applyInitialImport, prepareInitialImport, type CompletedImport, type ImportState } from '../storage/initialImport';
+import { receiveWorkspaceRevisions } from '../storage/workspaceRevisions';
 
 export default function InitialSync({ accountId, online, busy, onBusy }: {
   accountId: string;
@@ -37,15 +38,39 @@ export default function InitialSync({ accountId, online, busy, onBusy }: {
     }
   }
 
+  async function checkRevisions(binding: CompletedImport) {
+    setError('');
+    onBusy(true);
+    try {
+      await receiveWorkspaceRevisions(database, binding, readWorkspaceRevisions);
+    } catch {
+      setError('Não foi possível concluir a consulta. Tente novamente para retomar de onde parou.');
+    } finally {
+      onBusy(false);
+    }
+  }
+
   return (
     <section aria-labelledby="initial-sync-title" className="stacked-form">
       <h3 id="initial-sync-title">Sincronização inicial</h3>
       {error && <p role="alert" className="error">{error}</p>}
-      {busy && <p role="status">Importação inicial em andamento…</p>}
+      {busy && <p role="status">{state && 'completedAt' in state
+        ? 'Consultando revisões da conta…' : 'Importação inicial em andamento…'}</p>}
       {state === undefined ? null : state && state.accountId !== accountId ? (
         <p>Já existe um vínculo ou envio pendente para outra conta neste aparelho.</p>
       ) : state && 'completedAt' in state ? (
-        <p role="status">Importação inicial concluída em {new Date(state.completedAt).toLocaleString('pt-BR')}.</p>
+        <>
+          <p role="status">Importação inicial concluída em {new Date(state.completedAt).toLocaleString('pt-BR')}.</p>
+          <div><button type="button" onClick={() => void checkRevisions(state)} disabled={busy || !online}>
+            Consultar revisões da conta
+          </button></div>
+          {state.lastRevisionReadAt !== undefined && (
+            <p role="status">Última consulta concluída em {new Date(state.lastRevisionReadAt).toLocaleString('pt-BR')}.</p>
+          )}
+          {state.receivedCursor && state.receivedCursor !== '0' && (
+            <p>As revisões recebidas estão salvas neste aparelho e aguardam aplicação.</p>
+          )}
+        </>
       ) : state ? (
         <div><button type="button" onClick={sync} disabled={busy || !online}>Retomar envio inicial</button></div>
       ) : confirming ? (
