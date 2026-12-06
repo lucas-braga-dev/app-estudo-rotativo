@@ -2,7 +2,7 @@
 
 **Projeto:** App Estudo Rotativo\
 **Versão:** 0.22\
-**Estado:** Em validação para E5\
+**Estado:** Primeiro incremento de E5 aprovado\
 **Data:** 06/12/2026\
 **BRD de referência:** [BRD 0.19 aprovado](BRD.md)\
 **Fontes:** BRD aprovado e decisões sobre plataforma e autonomia técnica registradas na conversa do projeto.
@@ -132,7 +132,7 @@ O projeto parte do zero, sem equipe, stack ou infraestrutura preexistente e sem 
 
 - **Pós-MVP.** Aplicar o vínculo conforme RF-008. Preservar IDs e registros locais em falhas de autenticação, envio ou resposta. Se a conta já tiver dados remotos, aplicar as regras de sincronização e manter revisões concorrentes disponíveis.
 
-### Proposta técnica para o primeiro incremento de E5
+### Decisão técnica para o primeiro incremento de E5
 
 - Guardar a lista ativa da conta como referência ao ID da lista e associá-la à revisão remota. Manter no aparelho a seleção efetiva para uso offline. Se houver uma sessão aberta, guardar a seleção recebida como pendente até o encerramento e preservar os vínculos dessa sessão.
 - Aplicar a importação inicial em uma operação transacional por conta. Identificar a importação por uma chave de operação persistida antes do envio. Resolver os sufixos no servidor na ordem de cadastro das listas importadas, usando o ID como desempate. Num reenvio, retornar o resultado da primeira aplicação, com os mesmos nomes e IDs. Isso permite recuperar uma resposta perdida sem duplicar listas nem consumir outro sufixo.
@@ -225,7 +225,7 @@ Iniciar com E4 e repetir as verificações em E5 antes de publicar cada entrega.
 
 **Homologação local de E4.** Asher confirmou a chegada do código por SMTP, a criação da conta em janela anônima e o acesso à mesma conta em janela normal. Também confirmou a expiração do código, o bloqueio após solicitações repetidas, a saída com preservação dos registros locais e a retomada da confirmação após recarregar a página (`41cd2a7`). Confirmou ainda a edição de nomes de disciplinas (`3578d1a`). A ativação pública de contas segue condicionada à resolução de PT-002.
 
-**Revisão 0.22.** Incorpora as regras de vínculo e lista ativa aprovadas no BRD 0.19 e apresenta a proposta técnica do primeiro incremento de E5. A revisão técnica está em validação.
+**Aprovação do primeiro incremento de E5 na revisão 0.22.** Asher aprovou em 06/12/2026, na conversa do projeto, a importação inicial transacional, o tratamento de reenvios e a aplicação da lista ativa da conta conforme o BRD 0.19. As decisões restantes de E5 seguem registradas em PT-007.
 
 **Aprovação da revisão 0.21.** Após a revisão final, Asher confirmou os vínculos de lista e disciplina no estudo antecipado. RF-002 cobre a preservação da vez pendente, e RF-003 cobre a sugestão de tipo a partir do histórico da disciplina. As verificações de execução e lançamento continuam previstas no WPRD.
 
