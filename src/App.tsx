@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Play } from 'lucide-react';
 import { accountConfig } from './auth/config';
+import { pendingCodeEmail } from './auth/pendingCode';
 import { OpenSession, SessionHistory, StartSession, sessionDiscipline } from './components/StudySessions';
 import { historyOrder } from './domain/sessions';
 import Help from './components/Help';
@@ -92,7 +93,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [page, setPage] = useState<Page>('inicio');
+  const [page, setPage] = useState<Page>(() => accountsEnabled && pendingCodeEmail() ? 'perfil' : 'inicio');
   const [online, setOnline] = useState(navigator.onLine);
 
   const refresh = useCallback(async () => {

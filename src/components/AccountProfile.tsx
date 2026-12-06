@@ -6,21 +6,29 @@ import {
   signOutOfAccount,
   verifyAccountCode,
 } from '../auth/account';
+import { pendingCodeEmail, rememberCodeEmail } from '../auth/pendingCode';
 
 export default function AccountProfile({ online }: { online: boolean }) {
   const [account, setAccount] = useState<string | null>();
   const [email, setEmail] = useState('');
-  const [destination, setDestination] = useState('');
+  const [destination, setDestination] = useState(pendingCodeEmail);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const codeInput = useRef<HTMLInputElement>(null);
 
-  useEffect(() => observeAccount(setAccount), []);
+  useEffect(() => observeAccount((signedInEmail) => {
+    if (signedInEmail) {
+      rememberCodeEmail('');
+      setDestination('');
+      setCode('');
+    }
+    setAccount(signedInEmail);
+  }), []);
   useEffect(() => {
     if (destination) codeInput.current?.focus();
-  }, [destination]);
+  }, [account, destination]);
 
   async function run(operation: () => Promise<void>, fallback: string) {
     setBusy(true);
@@ -38,6 +46,7 @@ export default function AccountProfile({ online }: { online: boolean }) {
   function sendCode(address: string) {
     void run(async () => {
       await requestAccountCode(address);
+      rememberCodeEmail(address);
       setDestination(address);
       setCode('');
       setNotice('Solicitação aceita. Confira sua caixa de entrada e a pasta de spam.');
@@ -47,11 +56,18 @@ export default function AccountProfile({ online }: { online: boolean }) {
   function confirmCode() {
     void run(async () => {
       await verifyAccountCode(destination, code.trim());
-      setDestination('');
-      setCode('');
       setEmail('');
       setNotice('Acesso confirmado.');
     }, 'Não foi possível confirmar o código. Tente novamente.');
+  }
+
+  function changeEmail() {
+    rememberCodeEmail('');
+    setEmail(destination);
+    setDestination('');
+    setCode('');
+    setError('');
+    setNotice('');
   }
 
   function leaveAccount() {
@@ -85,7 +101,7 @@ export default function AccountProfile({ online }: { online: boolean }) {
           <div className="row">
             <button className="primary" type="submit" disabled={busy || !online}>Confirmar código</button>
             <button type="button" disabled={busy || !online} onClick={() => sendCode(destination)}>Reenviar código</button>
-            <button type="button" disabled={busy} onClick={() => { setDestination(''); setCode(''); setError(''); setNotice(''); }}>Alterar e-mail</button>
+            <button type="button" disabled={busy} onClick={changeEmail}>Alterar e-mail</button>
           </div>
         </form>
       ) : (
