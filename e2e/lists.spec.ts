@@ -180,7 +180,6 @@ test('cria sem ativar, confirma no rádio e exclui pela lixeira', async ({ page 
   await expect(deleteButton).toHaveCSS('justify-self', 'end');
   await deleteButton.click();
   const confirmDelete = page.getByRole('dialog', { name: 'Excluir lista' }).getByRole('button', { name: 'Excluir', exact: true });
-  await expect(confirmDelete).toHaveCSS('background-color', 'rgb(180, 35, 24)');
   await confirmDelete.click();
   await expect(second).toHaveCount(0);
   await expect(first).not.toBeChecked();

@@ -341,31 +341,6 @@ export async function restoreOriginalOrder(
   });
 }
 
-export async function moveListItem(
-  target: EstudoRotativoDatabase,
-  listId: string,
-  itemId: string,
-  direction: -1 | 1,
-): Promise<void> {
-  await target.transaction('rw', [target.studyLists, target.listItems, target.sessions], async () => {
-    await ensureNoOpenSession(target);
-    const list = await target.studyLists.get(listId);
-    if (!list) throw new Error('A lista não foi encontrada.');
-    const ordered = orderedListItems(await target.listItems.where('listId').equals(listId).toArray());
-    const index = ordered.findIndex((item) => item.id === itemId);
-    const destination = index + direction;
-    if (index === -1) throw new Error('O item não foi encontrado.');
-    if (destination < 0 || destination >= ordered.length) return;
-
-    [ordered[index], ordered[destination]] = [ordered[destination], ordered[index]];
-    await target.listItems.bulkPut(ordered.map((item, position) => ({
-      ...item,
-      position,
-      originalPosition: position,
-    })));
-  });
-}
-
 export async function removeListItem(
   target: EstudoRotativoDatabase,
   listId: string,
