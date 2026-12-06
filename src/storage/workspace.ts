@@ -396,6 +396,7 @@ export async function advanceListRotation(
 export async function clearWorkspace(target: EstudoRotativoDatabase): Promise<void> {
   await target.transaction('rw', [
     target.disciplines, target.studyLists, target.listItems, target.sessions, target.preferences,
+    target.initialImports,
   ], async () => {
     await Promise.all([
       target.disciplines.clear(),
@@ -403,6 +404,7 @@ export async function clearWorkspace(target: EstudoRotativoDatabase): Promise<vo
       target.listItems.clear(),
       target.sessions.clear(),
       target.preferences.clear(),
+      target.initialImports.clear(),
     ]);
   });
 }

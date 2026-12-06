@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import type { InitialImport } from './initialImport';
 import type {
   Discipline,
   ListItem,
@@ -22,6 +23,7 @@ export class EstudoRotativoDatabase extends Dexie {
   listItems!: Table<ListItem, string>;
   sessions!: Table<StudySession, string>;
   preferences!: Table<Preference, string>;
+  initialImports!: Table<InitialImport, string>;
 
   constructor(name = DATABASE_NAME) {
     super(name);
@@ -37,6 +39,9 @@ export class EstudoRotativoDatabase extends Dexie {
     }).upgrade((transaction) => transaction.table('listItems').toCollection().modify((item: ListItem) => {
       item.originalPosition ??= item.position;
     }));
+    this.version(4).stores({
+      initialImports: '&accountId',
+    });
   }
 }
 

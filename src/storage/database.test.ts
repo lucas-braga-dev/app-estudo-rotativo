@@ -7,6 +7,8 @@ import {
   listSessions,
   versionOneStores,
 } from './database';
+import { prepareInitialImport } from './initialImport';
+import { clearWorkspace, createList } from './workspace';
 
 const databaseNames = new Set<string>();
 
@@ -40,7 +42,7 @@ describe('armazenamento local', () => {
 
     expect(restored).toEqual([saved]);
     expect(restored[0].id).toBe(saved.id);
-    expect(secondConnection.verno).toBe(3);
+    expect(secondConnection.verno).toBe(4);
     secondConnection.close();
   });
 
@@ -56,11 +58,45 @@ describe('armazenamento local', () => {
     const migrated = new EstudoRotativoDatabase(name);
     await migrated.open();
 
-    expect(migrated.verno).toBe(3);
+    expect(migrated.verno).toBe(4);
     expect(await migrated.sessions.get(saved.id)).toEqual(saved);
     expect(await migrated.listItems.get(listItem.id)).toEqual({ ...listItem, originalPosition: 2 });
     expect(await migrated.preferences.count()).toBe(0);
     migrated.close();
+  });
+
+  it('preserva o envio inicial após reabertura e gravações concorrentes', async () => {
+    const name = testName('envio-inicial');
+    const firstTab = new EstudoRotativoDatabase(name);
+    const secondTab = new EstudoRotativoDatabase(name);
+    const list = await createList(firstTab, 'Minha lista');
+    const completed = await createSmokeSession(firstTab);
+    const draft = { ...buildSmokeSession(), status: 'aberta' as const };
+    await firstTab.sessions.add(draft);
+
+    const [first, second] = await Promise.all([
+      prepareInitialImport(firstTab, 'conta-a'),
+      prepareInitialImport(secondTab, 'conta-a'),
+    ]);
+    expect(first).toEqual(second);
+    expect(first.payload).toMatchObject({
+      lists: [list],
+      activeListId: list.id,
+      sessions: [completed],
+    });
+    expect(await firstTab.sessions.get(draft.id)).toEqual(draft);
+    await firstTab.sessions.update(completed.id, { notes: 'Edição posterior' });
+    firstTab.close();
+    secondTab.close();
+
+    const reopened = new EstudoRotativoDatabase(name);
+    expect(await prepareInitialImport(reopened, 'conta-a')).toEqual(first);
+    const otherAccount = await prepareInitialImport(reopened, 'conta-b');
+    expect(otherAccount.operationId).not.toBe(first.operationId);
+    expect(otherAccount.payload.sessions[0]?.notes).toBe('Edição posterior');
+    await clearWorkspace(reopened);
+    expect(await reopened.initialImports.count()).toBe(0);
+    reopened.close();
   });
 
   it('mantém a base da versão 1 legível quando a migração falha', async () => {
