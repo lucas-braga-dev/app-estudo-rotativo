@@ -11,6 +11,7 @@ import {
   WandSparkles,
 } from 'lucide-react';
 import Modal from './Modal';
+import OnboardingGuide, { type OnboardingStep } from './OnboardingGuide';
 import type { Discipline, DisciplineCategory, ListItem, StudyList } from '../domain/models';
 import { orderedListItems, pendingAfterRemoval, suggestCircularOrder } from '../domain/rotation';
 import { database } from '../storage/database';
@@ -30,7 +31,12 @@ interface ListManagerProps {
   onboarding?: boolean;
 }
 
-function ListEditor({ activeList, workspace, onChange }: Pick<ListManagerProps, 'workspace' | 'onChange'> & { activeList: StudyList }) {
+function ListEditor({ activeList, workspace, onChange, onboarding, onAddPanelOpened, onDisciplineAdded, onSaved }: Pick<ListManagerProps, 'workspace' | 'onChange' | 'onboarding'> & {
+  activeList: StudyList;
+  onAddPanelOpened?: () => void;
+  onDisciplineAdded?: () => void;
+  onSaved?: () => void;
+}) {
   const [listName, setListName] = useState(activeList.name);
   const [listColor, setListColor] = useState(activeList.color);
   const [draftItems, setDraftItems] = useState(() => orderedListItems(
@@ -86,6 +92,7 @@ function ListEditor({ activeList, workspace, onChange }: Pick<ListManagerProps, 
     if (!pendingItemId) setPendingItemId(item.id);
     setActivePanel(null);
     setError('');
+    onDisciplineAdded?.();
   }
 
   function submitNewDiscipline(event: FormEvent) {
@@ -165,6 +172,7 @@ function ListEditor({ activeList, workspace, onChange }: Pick<ListManagerProps, 
         database, activeList.id, listName, listColor, items, draftDisciplines, pendingItemId,
       );
       await onChange();
+      onSaved?.();
       notify('Alterações salvas.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível salvar as alterações.');
@@ -185,6 +193,7 @@ function ListEditor({ activeList, workspace, onChange }: Pick<ListManagerProps, 
           <input aria-label="Nome da lista" title="Nome da lista" placeholder="Nome da lista"
             value={listName} onChange={(event) => setListName(event.target.value)} required disabled={busy} />
           <input className="list-color-input" aria-label="Cor da lista" title="Cor da lista" type="color"
+            data-tour={onboarding ? 'colors' : undefined}
             value={listColor} onChange={(event) => setListColor(event.target.value)} disabled={busy} />
         </div>
       </section>
@@ -201,8 +210,12 @@ function ListEditor({ activeList, workspace, onChange }: Pick<ListManagerProps, 
 
           <div className="discipline-toolbar" aria-label="Ações das disciplinas">
             <button type="button" className="icon-button toolbar-icon" aria-label="Adicionar a disciplina" title="Adicionar a disciplina"
+              data-tour={onboarding ? 'add' : undefined}
               aria-expanded={activePanel === 'add'} aria-controls="add-discipline-panel"
-              onClick={() => setActivePanel((panel) => panel === 'add' ? null : 'add')}>
+              onClick={() => {
+                if (activePanel !== 'add') onAddPanelOpened?.();
+                setActivePanel((panel) => panel === 'add' ? null : 'add');
+              }}>
               <BookPlus aria-hidden="true" />
             </button>
             <button type="button" className="icon-button toolbar-icon" aria-label="Ordem sugerida" title="Ordem sugerida"
@@ -221,7 +234,7 @@ function ListEditor({ activeList, workspace, onChange }: Pick<ListManagerProps, 
 
           {activePanel === 'add' && (
             <div className="discipline-subpanel" id="add-discipline-panel">
-              <form className="stacked-form" aria-label="Cadastrar disciplina" onSubmit={submitNewDiscipline}>
+              <form className="stacked-form" aria-label="Cadastrar disciplina" data-tour={onboarding ? 'details' : undefined} onSubmit={submitNewDiscipline}>
                 <label>
                   Nome da disciplina
                   <input
@@ -327,6 +340,7 @@ function ListEditor({ activeList, workspace, onChange }: Pick<ListManagerProps, 
                             <span>Cor de {discipline.name}</span>
                             <input
                               type="color"
+                              data-tour={onboarding && index === 0 ? 'colors' : undefined}
                               value={discipline.color}
                               onChange={(event) => setDraftDisciplines(draftDisciplines.map((candidate) => candidate.id === discipline.id
                                 ? { ...candidate, color: event.target.value }
@@ -360,7 +374,7 @@ function ListEditor({ activeList, workspace, onChange }: Pick<ListManagerProps, 
 
       {error && <div className="feedback"><p className="error" role="alert">{error}</p></div>}
       <div className="editor-footer">
-        <button className="primary" type="button" disabled={busy} onClick={() => void saveChanges()}>
+        <button className="primary" type="button" disabled={busy} data-tour={onboarding ? 'save' : undefined} onClick={() => void saveChanges()}>
           Salvar alterações
         </button>
       </div>
@@ -376,11 +390,24 @@ export default function ListManager({ workspace, onChange, onConfirm, onboarding
   const [action, setAction] = useState<ListAction | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [tourStep, setTourStep] = useState<OnboardingStep>(() => {
+    if (workspace.lists.length === 0) return 'create';
+    if (!workspace.activeListId) return 'select';
+    return workspace.listItems.some((item) => item.listId === workspace.activeListId) ? 'finish' : 'configure';
+  });
   const activeList = workspace.lists.find((list) => list.id === workspace.activeListId);
   const actionList = workspace.lists.find((list) => list.id === action?.listId);
 
+  useEffect(() => {
+    if (!onboarding) return;
+    if (tourStep === 'create' && workspace.lists.length > 0) setTourStep('select');
+    if (tourStep === 'select' && activeList) setTourStep('configure');
+  }, [activeList, onboarding, tourStep, workspace.lists.length]);
+
   function openAction(next: ListAction | null) {
     setError('');
+    if (onboarding && next?.type === 'edit' && tourStep !== 'finish') setTourStep('add');
+    if (onboarding && !next && action?.type === 'edit') setTourStep(tourStep === 'close' ? 'finish' : 'configure');
     setAction(next);
   }
 
@@ -411,7 +438,7 @@ export default function ListManager({ workspace, onChange, onConfirm, onboarding
 
   return (
     <div className="list-manager">
-      <form className="panel create-list-form" aria-label="Criar lista" onSubmit={submitNewList}>
+      <form className="panel create-list-form" aria-label="Criar lista" data-tour={onboarding ? 'create' : undefined} onSubmit={submitNewList}>
         <label>Nome da lista
           <input value={name} onChange={(event) => setName(event.target.value)}
             placeholder="Ex.: Concursos" required disabled={busy} />
@@ -428,10 +455,12 @@ export default function ListManager({ workspace, onChange, onConfirm, onboarding
               <div className="panel saved-list" key={list.id}>
                 <label className="saved-list-choice">
                   <input type="radio" name="active-list" checked={list.id === activeList?.id} disabled={busy}
+                    data-tour={onboarding ? 'select' : undefined}
                     onChange={() => openAction({ type: 'select', listId: list.id })} />
                   <span>{list.name}</span>
                 </label>
                 <button type="button" className="list-icon" aria-label={`Configurar ${list.name}`}
+                  data-tour={onboarding ? 'configure' : undefined}
                   title="Configurar lista" onClick={() => openAction({ type: 'edit', listId: list.id })} disabled={busy}>
                   <Settings aria-hidden="true" />
                 </button>
@@ -446,14 +475,16 @@ export default function ListManager({ workspace, onChange, onConfirm, onboarding
       </section>
 
       {onboarding && (
-        <button className="primary" type="button" onClick={() => void perform(async () => { await onConfirm?.(); })}
+        <button className="primary" type="button" data-tour="finish" onClick={() => void perform(async () => { await onConfirm?.(); })}
           disabled={busy || !workspace.listItems.some((item) => item.listId === activeList?.id)}>
           Concluir configuração e abrir o Início
         </button>
       )}
       {action?.type === 'edit' && actionList && (
         <Modal title={`Configurar ${actionList.name}`} onClose={() => openAction(null)} className="list-editor-modal">
-          <ListEditor key={actionList.id} activeList={actionList} workspace={workspace} onChange={onChange} />
+          <ListEditor key={actionList.id} activeList={actionList} workspace={workspace} onChange={onChange} onboarding={onboarding}
+            onAddPanelOpened={() => setTourStep('details')} onDisciplineAdded={() => setTourStep('colors')} onSaved={() => setTourStep('close')} />
+          {onboarding && <OnboardingGuide step={tourStep} onSkip={() => setTourStep('save')} />}
         </Modal>
       )}
       {action && action.type !== 'edit' && actionList && (
@@ -470,6 +501,7 @@ export default function ListManager({ workspace, onChange, onConfirm, onboarding
           </button>
         </Modal>
       )}
+      {onboarding && !action && <OnboardingGuide step={tourStep} />}
     </div>
   );
 }

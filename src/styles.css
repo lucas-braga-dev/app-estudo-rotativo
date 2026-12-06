@@ -135,6 +135,21 @@ h1 {
   font-size: 1.15rem;
 }
 
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.brand-logo {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.65rem;
+  object-fit: cover;
+}
+
 h2 {
   font-size: 1.35rem;
 }
@@ -224,14 +239,75 @@ h3 {
   margin-top: 0.75rem;
 }
 
-.tutorial-list {
-  margin: 1rem 0 0;
-  padding-left: 1.4rem;
+.onboarding-guide {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
 }
 
-.tutorial-list li {
-  padding-left: 0.25rem;
-  margin-block: 0.45rem;
+.onboarding-spotlight {
+  position: fixed;
+  border: 3px solid #f4b942;
+  border-radius: 0.75rem;
+  box-shadow: 0 0 0 200vmax rgb(16 29 23 / 62%), 0 0 0 6px rgb(255 255 255 / 35%);
+}
+
+.onboarding-message {
+  position: fixed;
+  margin: 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  background: var(--surface);
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 25%);
+}
+
+.onboarding-message h2 {
+  margin-bottom: 0.35rem;
+  font-size: 1.1rem;
+}
+
+.onboarding-message > p {
+  line-height: 1.5;
+}
+
+.onboarding-message.interactive {
+  pointer-events: auto;
+}
+
+.onboarding-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+}
+
+.onboarding-progress {
+  margin-bottom: 0.2rem;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.onboarding-arrow {
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-right: 0.65rem solid transparent;
+  border-left: 0.65rem solid transparent;
+  transform: translateX(-50%);
+}
+
+.onboarding-message.below .onboarding-arrow {
+  top: -0.65rem;
+  border-bottom: 0.65rem solid var(--surface);
+}
+
+.onboarding-message.above .onboarding-arrow {
+  bottom: -0.65rem;
+  border-top: 0.65rem solid var(--surface);
 }
 
 .page-heading {

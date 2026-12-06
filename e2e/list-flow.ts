@@ -27,6 +27,7 @@ export async function setupList(page: Page, name: string) {
 
 export async function addDiscipline(page: Page, name: string, category: 'humanas' | 'exatas') {
   await page.getByRole('button', { name: 'Adicionar a disciplina', exact: true }).click();
+  await expect(page.getByTestId('onboarding-guide')).toContainText('Informe o nome e escolha se a disciplina é de Humanas ou Exatas.');
   const form = page.getByRole('form', { name: 'Cadastrar disciplina' });
   await form.getByLabel('Nome da disciplina').fill(name);
   await form.getByLabel('Categoria').selectOption(category);
@@ -35,10 +36,15 @@ export async function addDiscipline(page: Page, name: string, category: 'humanas
 }
 
 export async function finishTutorial(page: Page) {
+  await page.getByRole('button', { name: 'Pular', exact: true }).click();
+  await expect(page.getByTestId('onboarding-guide')).toContainText('Clique em Salvar alterações');
   await page.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
   await expect(page.locator('.toast')).toHaveText('Alterações salvas.');
+  await expect(page.getByTestId('onboarding-guide')).toContainText('Clique no X para fechar');
   await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click();
+  await expect(page.getByTestId('onboarding-guide')).toContainText('Clique em Concluir configuração');
   await page.getByRole('button', { name: 'Concluir configuração e abrir o Início' }).click();
+  await expect(page.getByTestId('onboarding-guide')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Sessão planejada' })).toBeVisible();
 }
 

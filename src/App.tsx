@@ -127,7 +127,10 @@ export default function App() {
     <>
       <header className="site-header">
         <div className="container bar">
-          <h1>Estudo Rotativo</h1>
+          <div className="brand">
+            <img className="brand-logo" src="/Estudo%20Rotativo.png" alt="" />
+            <h1>Estudo Rotativo</h1>
+          </div>
           <nav aria-label="Navegação principal">
             <button className="nav" type="button" aria-current={visiblePage === 'inicio' && !tutorialPending ? 'page' : undefined} onClick={() => setPage('inicio')} disabled={tutorialPending}>Início</button>
             <button className="nav" type="button" aria-current={visiblePage === 'listas' && !tutorialPending ? 'page' : undefined} onClick={() => setPage('listas')} disabled={tutorialPending || sessionOpen}>Listas</button>
@@ -155,12 +158,6 @@ export default function App() {
             <section className="card first-access" aria-labelledby="onboarding-title">
               <h2>Primeiro acesso</h2>
               <h3 id="onboarding-title">Configure sua primeira lista</h3>
-              <p className="muted">Conclua o tutorial com uma lista ativa e ao menos uma disciplina para liberar o Início.</p>
-              <ol className="tutorial-list">
-                <li>Crie uma lista.</li>
-                <li>Abra a engrenagem da lista para adicionar disciplinas de Humanas ou Exatas.</li>
-                <li>Selecione a lista e conclua a configuração inicial.</li>
-              </ol>
             </section>
             <ListManager workspace={workspace} onChange={refresh} onConfirm={finishTutorial} onboarding />
           </>

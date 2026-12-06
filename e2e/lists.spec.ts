@@ -7,11 +7,17 @@ test('exige o tutorial e libera o Início com uma única disciplina após reabri
   await expect(page.getByRole('navigation')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Início', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Listas', exact: true })).toBeDisabled();
+  const guide = page.getByTestId('onboarding-guide');
+  await expect(guide).toContainText('Digite um nome e clique em Criar.');
+  await expect(page.getByTestId('onboarding-spotlight')).toBeVisible();
 
   await createList(page, 'Primeira lista');
+  await expect(guide).toContainText('Selecione a lista criada');
   await selectList(page, 'Primeira lista');
+  await expect(guide).toContainText('Clique na engrenagem');
   await expect(page.getByRole('button', { name: 'Concluir configuração e abrir o Início' })).toBeDisabled();
   await configureList(page, 'Primeira lista');
+  await expect(guide).toContainText('Clique no livro');
   const dialog = page.getByRole('dialog', { name: 'Configurar Primeira lista' });
   const closeButton = dialog.getByRole('button', { name: 'Fechar', exact: true });
   await expect(closeButton).toHaveText('');
@@ -31,6 +37,8 @@ test('exige o tutorial e libera o Início com uma única disciplina após reabri
   const colorBox = await dialog.getByLabel('Cor da lista', { exact: true }).boundingBox();
   expect(nameBox?.y).toBe(colorBox?.y);
   await addDiscipline(page, 'Redes', 'exatas');
+  await expect(guide).toContainText('cores da lista e da primeira disciplina');
+  await expect(page.getByTestId('onboarding-spotlight')).toHaveCount(2);
   await expect(dialog.locator('.toast')).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 480 });
   expect(await dialog.evaluate((element: HTMLDialogElement) => element.scrollHeight > element.clientHeight)).toBe(true);
