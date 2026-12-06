@@ -41,6 +41,8 @@ export async function signOutOfAccount() {
 export function accountErrorMessage(error: unknown, fallback: string) {
   const { code, status } = (error ?? {}) as Partial<AuthError>;
   if (code === 'otp_expired') return 'Código inválido ou expirado. Confira o código ou solicite outro.';
+  if (code === 'email_address_not_authorized') return 'O serviço de e-mail não autorizou o envio para este endereço.';
+  if (code === 'over_email_send_rate_limit') return 'O limite de envio de e-mails foi atingido. Aguarde antes de pedir outro código.';
   if (status === 429) return 'Muitas tentativas. Aguarde um pouco antes de tentar novamente.';
   return fallback;
 }

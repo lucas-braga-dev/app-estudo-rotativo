@@ -40,7 +40,7 @@ export default function AccountProfile({ online }: { online: boolean }) {
       await requestAccountCode(address);
       setDestination(address);
       setCode('');
-      setNotice('Código enviado. Confira sua caixa de entrada.');
+      setNotice('Solicitação aceita. Confira sua caixa de entrada e a pasta de spam.');
     }, 'Não foi possível enviar o código. Tente novamente.');
   }
 
