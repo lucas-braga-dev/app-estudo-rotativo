@@ -1,6 +1,39 @@
 import { expect, test } from '@playwright/test';
 import { addDiscipline, configureList, createList, finishTutorial, selectList, setDisciplineColor, setupList } from './list-flow';
 
+test('corrige o nome de uma disciplina compartilhada e mantém a vez na lista', async ({ page }) => {
+  await page.goto('/');
+  await setupList(page, 'Principal');
+  await addDiscipline(page, 'Redse', 'exatas');
+  await finishTutorial(page);
+
+  await page.getByRole('button', { name: 'Listas', exact: true }).click();
+  await setupList(page, 'Revisão');
+  await page.getByRole('button', { name: 'Adicionar a disciplina', exact: true }).click();
+  const reuse = page.getByRole('form', { name: 'Reutilizar disciplina' });
+  await reuse.getByLabel('Reutilizar disciplina cadastrada').selectOption({ label: 'Redse · Exatas' });
+  await reuse.getByRole('button', { name: 'Adicionar à lista' }).click();
+  await page.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+  await expect(page.locator('.toast')).toHaveText('Alterações salvas.');
+
+  await page.getByRole('button', { name: 'Renomear Redse', exact: true }).click();
+  const name = page.getByRole('textbox', { name: 'Novo nome de Redse' });
+  await name.fill('   ');
+  await page.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('nome da disciplina');
+  await name.fill(' Redes ');
+  await page.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+  await expect(page.getByTestId('sequence-item')).toContainText('Redes');
+  await expect(page.getByTestId('sequence-item')).toContainText('Próxima');
+  await expect(page.locator('.toast')).toHaveText('Alterações salvas.');
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Redes', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Listas', exact: true }).click();
+  await configureList(page, 'Principal');
+  await expect(page.getByTestId('sequence-item')).toContainText('Redes');
+});
+
 test('exige o tutorial e libera o Início com uma única disciplina após reabrir', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Configure sua primeira lista' })).toBeVisible();

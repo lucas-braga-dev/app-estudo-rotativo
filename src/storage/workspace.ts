@@ -216,6 +216,7 @@ export async function saveListConfiguration(
   items: ListItem[],
   disciplines: Discipline[],
   pendingItemId: string | null,
+  disciplineNames: ReadonlyMap<string, string> = new Map(),
 ): Promise<void> {
   await target.transaction('rw', [
     target.studyLists, target.listItems, target.disciplines, target.sessions,
@@ -236,14 +237,17 @@ export async function saveListConfiguration(
     );
 
     for (const discipline of relatedDisciplines) {
+      const newName = disciplineNames.get(discipline.id);
       const changes = {
-        name: requiredName(discipline.name, 'da disciplina'),
         color: validColor(discipline.color),
+        ...(newName === undefined ? {} : { name: requiredName(newName, 'da disciplina') }),
       };
       if (await target.disciplines.get(discipline.id)) {
-        await target.disciplines.update(discipline.id, { color: changes.color });
+        await target.disciplines.update(discipline.id, changes);
       } else {
-        await target.disciplines.add({ ...discipline, ...changes, createdAt });
+        await target.disciplines.add({
+          ...discipline, ...changes, name: changes.name ?? requiredName(discipline.name, 'da disciplina'), createdAt,
+        });
         createdAt += 1;
       }
     }

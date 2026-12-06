@@ -5,6 +5,7 @@ import {
   ChevronUp,
   GripVertical,
   ListRestart,
+  Pencil,
   RotateCcw,
   Settings,
   Trash2,
@@ -45,6 +46,8 @@ function ListEditor({ activeList, workspace, onChange, onboarding, onAddPanelOpe
   const [draftDisciplines, setDraftDisciplines] = useState<Discipline[]>(workspace.disciplines);
   const [pendingItemId, setPendingItemId] = useState(activeList.pendingItemId);
   const [disciplineName, setDisciplineName] = useState('');
+  const [editingNameId, setEditingNameId] = useState<string | null>(null);
+  const [disciplineNames, setDisciplineNames] = useState(new Map<string, string>());
   const [category, setCategory] = useState<DisciplineCategory>('humanas');
   const [reuseId, setReuseId] = useState('');
   const [activePanel, setActivePanel] = useState<'add' | null>(null);
@@ -169,8 +172,16 @@ function ListEditor({ activeList, workspace, onChange, onboarding, onAddPanelOpe
     setError('');
     try {
       await saveListConfiguration(
-        database, activeList.id, listName, listColor, items, draftDisciplines, pendingItemId,
+        database, activeList.id, listName, listColor, items, draftDisciplines, pendingItemId, disciplineNames,
       );
+      setDraftDisciplines(draftDisciplines.map((discipline) => {
+        const name = disciplineNames.get(discipline.id);
+        return name !== undefined && items.some((item) => item.disciplineId === discipline.id)
+          ? { ...discipline, name: name.trim() }
+          : discipline;
+      }));
+      setDisciplineNames(new Map());
+      setEditingNameId(null);
       await onChange();
       onSaved?.();
       notify('Alterações salvas.');
@@ -330,7 +341,14 @@ function ListEditor({ activeList, workspace, onChange, onboarding, onAddPanelOpe
                         </td>
                         <td>
                           <div className="discipline-info">
-                            <strong>{discipline.name}</strong>
+                            {editingNameId === discipline.id ? (
+                              <input aria-label={`Novo nome de ${discipline.name}`} autoFocus disabled={busy}
+                                value={disciplineNames.get(discipline.id) ?? discipline.name}
+                                onChange={(event) => {
+                                  const name = event.target.value;
+                                  setDisciplineNames((draft) => new Map(draft).set(discipline.id, name));
+                                }} />
+                            ) : <strong>{disciplineNames.get(discipline.id) ?? discipline.name}</strong>}
                             {pending && <span className="pending-badge">Próxima</span>}
                           </div>
                         </td>
@@ -351,6 +369,11 @@ function ListEditor({ activeList, workspace, onChange, onboarding, onAddPanelOpe
                         </td>
                         <td>
                           <div className="item-actions">
+                            <button type="button" className="icon-button" disabled={busy}
+                              aria-label={`Renomear ${discipline.name}`} title="Renomear disciplina"
+                              onClick={() => setEditingNameId(discipline.id)}>
+                              <Pencil aria-hidden="true" />
+                            </button>
                             <button type="button" className="icon-button" onClick={() => moveItem(item.id, -1)} disabled={busy || index === 0} aria-label={`Mover ${discipline.name} para cima`} title="Mover para cima">
                               <ChevronUp aria-hidden="true" />
                             </button>
