@@ -82,6 +82,20 @@ export default function Help({ onChange, onDataCleared }: {
           </div>
         </details>
 
+        <details className="help-section help-folder">
+          <summary><h3>Instalar o Estudo Rotativo</h3></summary>
+          <div className="help-folder-content">
+            <p>Abra o site com conexão no navegador em que você quer instalar o app.</p>
+            <ul>
+              <li><strong>Chrome no Android</strong> — No menu do Chrome, toque em <strong>Instalar app</strong> ou em <strong>Instalar e criar atalho</strong> e depois em <strong>Instalar</strong>.</li>
+              <li><strong>Safari no iPhone ou iPad</strong> — Abra <strong>Compartilhar</strong>, toque em <strong>Adicionar à Tela de Início</strong>, ative <strong>Abrir como App da Web</strong> se essa opção aparecer e toque em <strong>Adicionar</strong>.</li>
+              <li><strong>Chrome no computador</strong> — Use o ícone de instalação na barra de endereços ou abra o menu, escolha <strong>Transmitir, salvar e compartilhar</strong> e selecione <strong>Instalar página como app</strong>.</li>
+              <li><strong>Edge no computador</strong> — Use o ícone de instalação na barra de endereços ou abra o menu e vá a <strong>Mais ferramentas</strong>, <strong>Aplicativos</strong> e <strong>Instale este site como um aplicativo</strong>.</li>
+            </ul>
+            <p>Depois de instalar, abra o Estudo Rotativo pelo ícone. Você também pode continuar usando o site pelo navegador.</p>
+          </div>
+        </details>
+
         <section className="help-section privacy" aria-labelledby="privacy-title">
           <h3 id="privacy-title">Privacidade e dados locais</h3>
           <p>Listas, disciplinas, sessões, tópicos e notas ficam no armazenamento IndexedDB deste navegador. O MVP não exige conta e o app não envia seus registros de estudo para um servidor.</p>

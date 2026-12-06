@@ -15,7 +15,7 @@ test('oferece orientação e privacidade, inclusive durante uma sessão, e apaga
   await expect(page.getByRole('heading', { name: '4. Encontre suas notas' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Privacidade e dados locais' })).toBeVisible();
   const folders = page.locator('.help-folder');
-  await expect(folders).toHaveCount(4);
+  await expect(folders).toHaveCount(5);
   const firstFolder = folders.first();
   await expect(firstFolder).toHaveAttribute('open', '');
   await firstFolder.locator('summary').click();
@@ -26,6 +26,13 @@ test('oferece orientação e privacidade, inclusive durante uma sessão, e apaga
   await expect(firstFolder.locator('.help-folder-content')).toBeVisible();
   await folders.nth(1).locator('summary').click();
   await expect(folders.nth(1)).toHaveAttribute('open', '');
+  const install = page.locator('details').filter({ has: page.getByRole('heading', { name: 'Instalar o Estudo Rotativo' }) });
+  await install.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(install).toHaveAttribute('open', '');
+  for (const browser of ['Chrome no Android', 'Safari no iPhone ou iPad', 'Chrome no computador', 'Edge no computador']) {
+    await expect(install.getByText(browser, { exact: true })).toBeVisible();
+  }
   await expect(page.getByRole('link', { name: 'asher.ren.dev@gmail.com' })).toHaveAttribute('href', 'mailto:asher.ren.dev@gmail.com');
 
   const dimensions = await page.evaluate(() => ({
