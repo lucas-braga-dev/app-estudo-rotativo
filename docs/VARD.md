@@ -16,7 +16,7 @@ A interface usa layout aberto, com espaçamento e divisórias discretas. A sess�
 
 Identificar Humanas, Exatas, Teórica e Prática por texto. Usar ícones de biblioteca com rótulos acessíveis nos controles. O esboço usa Lucide. Paleta, escala tipográfica, espaçamentos e estados dos componentes serão definidos após revisão da direção visual.
 
-O logotipo será um livro aberto com setas ao redor indicando rotação. O desenho final e suas versões para o cabeçalho e o ícone de instalação ainda precisam ser produzidos.
+O logotipo aprovado está em [Estudo Rotativo.png](../public/Estudo%20Rotativo.png). O mesmo arquivo é usado no cabeçalho, no ícone da aba e na instalação da PWA.
 
 ## 3. Estrutura e organização da interface
 
@@ -67,4 +67,4 @@ O [esboço interativo do Início](esbocos/vard-inicio.html) reúne cenários com
 - **Verificações do esboço** — Verificados em JavaScript os três cenários do Início, o fluxo avulso, a recuperação do rascunho, a abertura dos detalhes e a combinação e limpeza dos filtros. A revisão visual no navegador permanece pendente.
 - **Versão 0.7** — Registra o tutorial obrigatório, a lista ativa para avulsas, a rotação fora da vez e a faixa com cores de lista e disciplina.
 - **Aprovação da revisão 0.7** — Após a revisão final, Asher confirmou que uma sessão fora da vez mantém os vínculos com a lista e a disciplina. No histórico, ela usa a faixa de duas cores das sessões vinculadas.
-- **Execução** — Produzir a arte final do logotipo, verificar o layout em larguras estreitas e detalhar e testar os critérios de contraste e legibilidade na implementação.
+- **Execução** — O logotipo final foi aplicado. Os resultados de acessibilidade e as verificações pendentes constam no [WPRD](WPRD.md).
