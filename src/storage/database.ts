@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { InitialImport } from './initialImport';
+import type { ImportState } from './initialImport';
 import type {
   Discipline,
   ListItem,
@@ -23,7 +23,7 @@ export class EstudoRotativoDatabase extends Dexie {
   listItems!: Table<ListItem, string>;
   sessions!: Table<StudySession, string>;
   preferences!: Table<Preference, string>;
-  initialImports!: Table<InitialImport, string>;
+  initialImports!: Table<ImportState, string>;
 
   constructor(name = DATABASE_NAME) {
     super(name);

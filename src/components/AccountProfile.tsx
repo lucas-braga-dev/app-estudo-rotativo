@@ -7,24 +7,29 @@ import {
   verifyAccountCode,
 } from '../auth/account';
 import { pendingCodeEmail, rememberCodeEmail } from '../auth/pendingCode';
+import InitialSync from './InitialSync';
 
-export default function AccountProfile({ online }: { online: boolean }) {
-  const [account, setAccount] = useState<string | null>();
+export default function AccountProfile({ online, initialSyncEnabled }: {
+  online: boolean;
+  initialSyncEnabled: boolean;
+}) {
+  const [account, setAccount] = useState<{ id: string; email: string } | null>();
   const [email, setEmail] = useState('');
   const [destination, setDestination] = useState(pendingCodeEmail);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const codeInput = useRef<HTMLInputElement>(null);
 
-  useEffect(() => observeAccount((signedInEmail) => {
-    if (signedInEmail) {
+  useEffect(() => observeAccount((signedInAccount) => {
+    if (signedInAccount) {
       rememberCodeEmail('');
       setDestination('');
       setCode('');
     }
-    setAccount(signedInEmail);
+    setAccount(signedInAccount);
   }), []);
   useEffect(() => {
     if (destination) codeInput.current?.focus();
@@ -80,15 +85,18 @@ export default function AccountProfile({ online }: { online: boolean }) {
   return (
     <section className="card" aria-labelledby="profile-title">
       <h2 id="profile-title">Perfil</h2>
-      <p className="muted">A conta é opcional. Suas listas, sessões e notas ficam neste aparelho.</p>
+      <p className="muted">A conta é opcional. Seus registros continuam disponíveis neste aparelho.</p>
       {notice && <p role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {account === undefined ? (
         <p role="status">Verificando a sessão da conta…</p>
       ) : account ? (
         <div className="stacked-form">
-          <p>Conta conectada com <strong>{account}</strong></p>
-          <div><button type="button" disabled={busy} onClick={leaveAccount}>Sair da conta</button></div>
+          <p>Conta conectada com <strong>{account.email}</strong></p>
+          {initialSyncEnabled && (
+            <InitialSync key={account.id} accountId={account.id} online={online} busy={syncing} onBusy={setSyncing} />
+          )}
+          <div><button type="button" disabled={busy || syncing} onClick={leaveAccount}>Sair da conta</button></div>
         </div>
       ) : destination ? (
         <form className="stacked-form" onSubmit={(event) => { event.preventDefault(); confirmCode(); }}>

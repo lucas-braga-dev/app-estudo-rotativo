@@ -2,6 +2,7 @@ import type { SessionType, StudySession } from '../domain/models';
 import { nextPendingItemId, orderedListItems } from '../domain/rotation';
 import { parseLocalDateTime } from '../domain/sessions';
 import type { EstudoRotativoDatabase } from './database';
+import { DEFERRED_ACTIVE_LIST } from './initialImport';
 import { ACTIVE_LIST_PREFERENCE, TUTORIAL_COMPLETED_PREFERENCE, ensureNoOpenSession } from './workspace';
 
 export async function startSession(
@@ -86,12 +87,17 @@ export async function completeSession(
 ) {
   validateNotes(notes);
   if (type !== 'teorica' && type !== 'pratica') throw new Error('Escolha o tipo de sessão.');
-  await target.transaction('rw', target.sessions, target.studyLists, target.listItems, async () => {
+  await target.transaction('rw', [target.sessions, target.studyLists, target.listItems, target.preferences], async () => {
     const session = await target.sessions.get(id);
     if (!session) throw new Error('Sessão indisponível.');
     if (session.status === 'concluida') return;
     const interval = sessionInterval(automaticEnd ? { ...session, endedAt: null, endOffset: null } : session, start, end);
     await target.sessions.update(id, { ...interval, status: 'concluida', type, notes });
+    const deferred = await target.preferences.get(DEFERRED_ACTIVE_LIST);
+    if (deferred) {
+      await target.preferences.put({ key: ACTIVE_LIST_PREFERENCE, value: deferred.value });
+      await target.preferences.delete(DEFERRED_ACTIVE_LIST);
+    }
     if (!session.listId) return;
     const list = await target.studyLists.get(session.listId);
     if (!list) return;

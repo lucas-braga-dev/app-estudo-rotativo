@@ -37,6 +37,9 @@ test('solicita código, aceita nova tentativa após expiração e encerra a sess
       expires_in: 3600,
       user: { id: 'test-account', email },
     }))
+    .mockResolvedValueOnce(Response.json({
+      version: 1, disciplines: [], lists: [], listItems: [], sessions: [], activeListId: null,
+    }))
     .mockResolvedValueOnce(new Response(null, { status: 204 }));
   vi.stubGlobal('fetch', fetchMock);
 
@@ -54,13 +57,26 @@ test('solicita código, aceita nova tentativa após expiração e encerra a sess
 
     await account.requestAccountCode(email);
     await account.verifyAccountCode(email, '789012');
-    expect(onChange).toHaveBeenLastCalledWith(email);
+    expect(onChange).toHaveBeenLastCalledWith({ id: 'test-account', email });
     expect(JSON.parse(fetchMock.mock.calls[3][1]?.body as string)).toMatchObject({
       email, token: '789012', type: 'email',
     });
 
+    const operation = {
+      accountId: 'test-account',
+      operationId: crypto.randomUUID(),
+      payload: { version: 1 as const, disciplines: [], lists: [], listItems: [], sessions: [], activeListId: null },
+    };
+    await expect(account.sendInitialImport({ ...operation, accountId: 'another-account' })).rejects.toThrow();
+    await expect(account.sendInitialImport(operation)).resolves.toEqual(operation.payload);
+    expect(fetchMock.mock.calls[4][0]).toBe('https://accounts.example.test/rest/v1/rpc/import_initial_workspace');
+    expect(fetchMock.mock.calls[4][1]?.headers).toMatchObject({ Authorization: 'Bearer test-access' });
+    expect(JSON.parse(fetchMock.mock.calls[4][1]?.body as string)).toEqual({
+      p_operation_id: operation.operationId, p_payload: operation.payload,
+    });
+
     await account.signOutOfAccount();
-    expect(fetchMock.mock.calls[4][0]).toBe('https://accounts.example.test/auth/v1/logout?scope=local');
+    expect(fetchMock.mock.calls[5][0]).toBe('https://accounts.example.test/auth/v1/logout?scope=local');
     expect(onChange).toHaveBeenLastCalledWith(null);
   } finally {
     stop();

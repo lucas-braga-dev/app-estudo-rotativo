@@ -1,5 +1,6 @@
 import { AuthClient, type AuthError } from '@supabase/auth-js';
 import { accountConfig } from './config';
+import type { InitialImport, ImportSnapshot } from '../storage/initialImport';
 
 const config = accountConfig(import.meta.env);
 
@@ -16,11 +17,39 @@ function auth() {
   return client;
 }
 
-export function observeAccount(onChange: (email: string | null) => void) {
+export function observeAccount(onChange: (account: { id: string; email: string } | null) => void) {
   const { data: { subscription } } = auth().onAuthStateChange((_event, session) => {
-    onChange(session?.user.email ?? null);
+    onChange(session?.user.email ? { id: session.user.id, email: session.user.email } : null);
   });
   return () => subscription.unsubscribe();
+}
+
+export async function sendInitialImport(operation: InitialImport): Promise<ImportSnapshot> {
+  const { data: { session }, error } = await auth().getSession();
+  if (error || !session || session.user.id !== operation.accountId || !config) {
+    throw new Error('A sessão desta conta está indisponível.');
+  }
+  const response = await fetch(`${config.origin}/rest/v1/rpc/import_initial_workspace`, {
+    method: 'POST',
+    headers: {
+      apikey: config.key,
+      Authorization: `Bearer ${session.access_token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ p_operation_id: operation.operationId, p_payload: operation.payload }),
+  });
+  if (!response.ok) throw new Error('Falha na importação inicial.');
+
+  const snapshot: ImportSnapshot | null = await response.json();
+  if (snapshot?.version !== 1
+    || ![snapshot.disciplines, snapshot.lists, snapshot.listItems, snapshot.sessions].every(
+      (records) => Array.isArray(records) && records.every((record) => typeof record?.id === 'string'),
+    )
+    || snapshot.sessions.some((session) => session.status !== 'concluida')
+    || !(snapshot.activeListId === null || snapshot.lists.some(({ id }) => id === snapshot.activeListId))) {
+    throw new Error('Resposta de importação inválida.');
+  }
+  return snapshot;
 }
 
 export async function requestAccountCode(email: string) {

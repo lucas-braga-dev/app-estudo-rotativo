@@ -7,8 +7,9 @@ import {
   listSessions,
   versionOneStores,
 } from './database';
-import { prepareInitialImport } from './initialImport';
-import { clearWorkspace, createList } from './workspace';
+import { applyInitialImport, prepareInitialImport } from './initialImport';
+import { clearWorkspace, createList, loadWorkspace } from './workspace';
+import { completeSession } from './sessions';
 
 const databaseNames = new Set<string>();
 
@@ -71,7 +72,7 @@ describe('armazenamento local', () => {
     const secondTab = new EstudoRotativoDatabase(name);
     const list = await createList(firstTab, 'Minha lista');
     const completed = await createSmokeSession(firstTab);
-    const draft = { ...buildSmokeSession(), status: 'aberta' as const };
+    const draft = { ...buildSmokeSession(), status: 'aberta' as const, notes: 'Rascunho' };
     await firstTab.sessions.add(draft);
 
     const [first, second] = await Promise.all([
@@ -91,9 +92,25 @@ describe('armazenamento local', () => {
 
     const reopened = new EstudoRotativoDatabase(name);
     expect(await prepareInitialImport(reopened, 'conta-a')).toEqual(first);
-    const otherAccount = await prepareInitialImport(reopened, 'conta-b');
-    expect(otherAccount.operationId).not.toBe(first.operationId);
-    expect(otherAccount.payload.sessions[0]?.notes).toBe('Edição posterior');
+    await expect(prepareInitialImport(reopened, 'conta-b')).rejects.toThrow();
+
+    const remoteList = { ...list, id: crypto.randomUUID(), name: 'Lista da conta' };
+    const snapshot = {
+      ...first.payload,
+      lists: [{ ...list, name: 'Minha lista - local' }, remoteList],
+      activeListId: remoteList.id,
+    };
+    await applyInitialImport(reopened, first, snapshot);
+    await applyInitialImport(reopened, first, snapshot);
+    expect(await reopened.initialImports.get('conta-a')).toEqual({
+      accountId: 'conta-a', completedAt: expect.any(Number),
+    });
+    expect(await reopened.sessions.get(completed.id)).toMatchObject({ notes: 'Edição posterior' });
+    expect(await reopened.sessions.get(draft.id)).toEqual(draft);
+    expect((await loadWorkspace(reopened)).activeListId).toBe(list.id);
+    expect(await reopened.studyLists.get(list.id)).toMatchObject({ name: 'Minha lista - local' });
+    await completeSession(reopened, draft.id, 'teorica', draft.notes, null, null);
+    expect((await loadWorkspace(reopened)).activeListId).toBe(remoteList.id);
     await clearWorkspace(reopened);
     expect(await reopened.initialImports.count()).toBe(0);
     reopened.close();

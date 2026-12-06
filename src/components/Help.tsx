@@ -3,7 +3,8 @@ import { database } from '../storage/database';
 import { clearWorkspace } from '../storage/workspace';
 import Modal from './Modal';
 
-export default function Help({ onChange, onDataCleared }: {
+export default function Help({ initialSyncEnabled, onChange, onDataCleared }: {
+  initialSyncEnabled: boolean;
   onChange: () => Promise<void>;
   onDataCleared: () => void;
 }) {
@@ -98,7 +99,9 @@ export default function Help({ onChange, onDataCleared }: {
 
         <section className="help-section privacy" aria-labelledby="privacy-title">
           <h3 id="privacy-title">Privacidade e dados locais</h3>
-          <p>Listas, disciplinas, sessões, tópicos e notas ficam no armazenamento IndexedDB deste navegador. O MVP não exige conta e o app não envia seus registros de estudo para um servidor.</p>
+          <p>Listas, disciplinas, sessões, tópicos e notas ficam no armazenamento IndexedDB deste navegador. {initialSyncEnabled
+            ? 'A conta é opcional. Seus registros de estudo são enviados à conta se você confirmar o vínculo pelo Perfil.'
+            : 'Este modo funciona sem conta e mantém seus registros de estudo no navegador.'}</p>
           <p>Depois da primeira visita com internet, os recursos da interface ficam em cache para uso offline. A hospedagem pode tratar dados técnicos de acesso necessários à segurança e ao diagnóstico. Não usamos anúncios nem ferramentas de análise de terceiros.</p>
           <p>Limpar os dados do site no navegador pode apagar seus estudos. Para solicitar informações sobre privacidade, escreva para <a href="mailto:asher.ren.dev@gmail.com">asher.ren.dev@gmail.com</a>.</p>
           <button className="danger" type="button" onClick={() => { setError(''); setConfirming(true); }}>
@@ -110,7 +113,9 @@ export default function Help({ onChange, onDataCleared }: {
       {confirming && (
         <Modal title="Apagar dados locais" onClose={() => { if (!clearing) setConfirming(false); }}>
           <div className="session-form">
-            <p>Esta ação apaga definitivamente todas as listas, disciplinas, sessões e notas salvas neste navegador. Não há cópia remota para recuperá-las.</p>
+            <p>Esta ação apaga definitivamente todas as listas, disciplinas, sessões e notas salvas neste navegador. {initialSyncEnabled
+              ? 'Os registros já enviados à conta continuam armazenados nela.'
+              : 'Não há cópia remota para recuperá-las.'}</p>
             {error && <p className="error" role="alert">{error}</p>}
             <button className="danger" type="button" disabled={clearing} onClick={() => void clearData()}>
               {clearing ? 'Apagando…' : 'Apagar definitivamente'}

@@ -55,7 +55,7 @@ test('oferece orientação e privacidade, inclusive durante uma sessão, e apaga
   await page.getByRole('button', { name: 'Ajuda', exact: true }).click();
   await page.getByRole('button', { name: 'Apagar meus dados locais' }).click();
   const confirmation = page.getByRole('dialog', { name: 'Apagar dados locais' });
-  await expect(confirmation).toContainText('Não há cópia remota para recuperá-las');
+  await expect(confirmation).toContainText('Os registros já enviados à conta continuam armazenados nela.');
   await confirmation.getByRole('button', { name: 'Apagar definitivamente' }).click();
   await expect(page.getByRole('heading', { name: 'Configure sua primeira lista' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Concursos', exact: true })).toHaveCount(0);

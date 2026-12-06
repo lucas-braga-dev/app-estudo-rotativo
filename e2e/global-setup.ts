@@ -9,7 +9,14 @@ const viteBinary = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
 function build(version: string, output: string) {
   execFileSync(process.execPath, [viteBinary, 'build', '--outDir', output, '--emptyOutDir'], {
     cwd: root,
-    env: { ...process.env, VITE_APP_BUILD: version },
+    env: {
+      ...process.env,
+      VITE_APP_BUILD: version,
+      VITE_ACCOUNTS_ENABLED: 'true',
+      VITE_INITIAL_SYNC_ENABLED: 'true',
+      VITE_SUPABASE_URL: 'https://accounts.example.test',
+      VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_e2e',
+    },
     stdio: 'inherit',
   });
 }

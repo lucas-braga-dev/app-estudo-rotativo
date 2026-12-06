@@ -17,6 +17,7 @@ import {
 
 const buildVersion = import.meta.env.VITE_APP_BUILD || 'desenvolvimento';
 const accountsEnabled = accountConfig(import.meta.env) !== null;
+const initialSyncEnabled = accountsEnabled && import.meta.env.VITE_INITIAL_SYNC_ENABLED === 'true';
 const AccountProfile = lazy(() => import('./components/AccountProfile'));
 type Page = 'inicio' | 'listas' | 'ajuda' | 'perfil';
 
@@ -196,11 +197,11 @@ export default function App() {
         )}
 
         {workspace && !tutorialPending && visiblePage === 'ajuda' && (
-          <Help onChange={refresh} onDataCleared={() => setPage('inicio')} />
+          <Help initialSyncEnabled={initialSyncEnabled} onChange={refresh} onDataCleared={() => setPage('inicio')} />
         )}
         {accountsEnabled && !tutorialPending && visiblePage === 'perfil' && (
           <Suspense fallback={<p role="status">Abrindo o perfil…</p>}>
-            <AccountProfile online={online} />
+            <AccountProfile online={online} initialSyncEnabled={initialSyncEnabled} />
           </Suspense>
         )}
       </main>
