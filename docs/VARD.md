@@ -12,7 +12,7 @@ A PWA responsiva e instalável atende estudantes que precisam decidir o que estu
 
 ## 2. Identidade visual
 
-A interface usa layout aberto, com espaçamento e divisórias discretas. A sessão planejada tem um cartão com contorno, e os registros do histórico usam cartões compactos. Nos cartões vinculados, a faixa à esquerda usa aproximadamente 45% da altura para a cor da lista e 55% para a cor da disciplina. A cor da disciplina é atribuída aleatoriamente no cadastro e pode ser alterada na configuração da lista. As avulsas têm faixa cinza no histórico. Os detalhes identificam a lista e a disciplina quando vinculadas e identificam as avulsas, incluindo o nome livre quando informado.
+A interface usa layout aberto, com espaçamento e divisórias discretas. A sessão planejada tem um cartão com contorno, e os registros do histórico usam cartões compactos. Nos cartões vinculados, a faixa inferior usa 25% da largura para a cor da lista e 75% para a cor da disciplina. A cor da disciplina é atribuída aleatoriamente no cadastro e pode ser alterada na configuração da lista. As avulsas têm faixa cinza no histórico. Os detalhes identificam a lista e a disciplina quando vinculadas e identificam as avulsas, incluindo o nome livre quando informado.
 
 Identificar Humanas, Exatas, Teórica e Prática por texto. Usar ícones de biblioteca com rótulos acessíveis nos controles. O esboço usa Lucide. Paleta, escala tipográfica, espaçamentos e estados dos componentes serão definidos após revisão da direção visual.
 
@@ -40,7 +40,7 @@ O [esboço interativo do Início](esbocos/vard-inicio.html) reúne cenários com
 - **Encerramento e correção.** Exigir um único tipo e aceitar notas opcionais de até 500 caracteres em texto simples. Mostrar datas e horas completas ao corrigir o intervalo e atualizar a duração. Se o término anteceder o início, perguntar se o estudo atravessou a meia-noite e pedir datas coerentes. O registro de estudo passado segue o fluxo comum, com correção do intervalo. Confirmar a conclusão após salvar. No Início, avançar a sugestão ao concluir a disciplina da vez e manter a indicação nos estudos fora da vez e nas avulsas. Se a gravação falhar, manter os campos preenchidos na interface e permitir nova tentativa.
 - **Consulta.** Combinar trecho do tópico, disciplina estudada e data de início. A busca por tópico ignora maiúsculas e acentos. Mostrar cadastros mais recentes primeiro. A ordenação selecionável por data de estudo ou duração fica para evolução. Distinguir histórico vazio de busca sem resultados.
 - **Disponibilidade local.** Durante a leitura dos dados locais, indicar carregamento. Em caso de falha, explicar o que está indisponível e oferecer nova tentativa. Propor indicação discreta de ausência de conexão quando detectada, mantendo acessíveis os dados e as ações locais. Ao reabrir após atualização, recuperar a lista selecionada, a rotação, o histórico e a sessão aberta.
-- **Janela de conclusão.** Fechar pelo ícone no canto superior direito ou após salvar a conclusão com sucesso. Clicar fora da janela ou pressionar Esc mantém o formulário aberto. Ao fechar pelo ícone, preservar as notas e o tipo no rascunho.
+- **Janela de conclusão.** Fechar pelo ícone no canto superior direito, com Esc ou após salvar a conclusão com sucesso. Clicar fora da janela mantém o formulário aberto. Ao fechar pelo ícone ou com Esc, preservar as notas e o tipo no rascunho.
 
 ## 5. Acessibilidade e critérios de validação
 
@@ -50,8 +50,8 @@ O [esboço interativo do Início](esbocos/vard-inicio.html) reúne cenários com
 | Teclado e leitor de tela | Navegação segue a ordem da interface, o foco fica visível e campos, estados e erros têm identificação compreensível. É possível reordenar disciplinas pelo teclado. |
 | Contraste e distinção de estados | Textos, controles e foco permanecem perceptíveis. Categorias, tipos, erros e estado da sessão são compreensíveis sem depender da cor. |
 | Primeiro acesso e rotação | A primeira abertura exige o tutorial. Uma lista com uma disciplina libera o Início. Em uma lista com Redes, Português e Matemática, concluir Redes indica Português. Concluir Matemática fora da vez ou uma avulsa mantém Português. |
-| Cores no histórico | A faixa dos registros vinculados mostra as duas cores na proporção aproximada de 45% e 55%. A avulsa tem faixa cinza e seu detalhe mostra o nome livre quando informado. |
-| Janela de conclusão | Clicar fora da janela ou pressionar Esc mantém as notas e o formulário aberto. Fechar pelo ícone e reabrir recupera o texto digitado no rascunho. |
+| Cores no histórico | A faixa dos registros vinculados mostra 25% da cor da lista e 75% da cor da disciplina. A avulsa tem faixa cinza e seu detalhe mostra o nome livre quando informado. |
+| Janela de conclusão | Clicar fora mantém o formulário aberto. Fechar pelo ícone ou com Esc e reabrir recupera as notas e o tipo do rascunho. |
 | Reabertura e correção de horários | A sessão aberta é recuperada e os bloqueios são explicados. Uma sessão de 23h50 a 00h20 com datas coerentes mostra 30 minutos e aparece no filtro pela data de início. |
 | Consulta a notas | O estudante encontra a sessão de Redes de Internet sobre Modelo OSI usando filtros combinados e abre o detalhe para ler o ponto de parada. |
 | Offline e atualização | Depois da primeira abertura com conexão, o estudante consegue iniciar, concluir, corrigir e consultar sessões em modo avião. Após atualização, rascunho, listas, rotação, histórico e notas continuam disponíveis. |
