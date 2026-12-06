@@ -68,5 +68,5 @@ As rotinas deste documento são reutilizáveis no repositório. Sua primeira exe
 
 - **Consistência** — W1 a W4 cobrem os requisitos do MVP. O Supabase entra no pós-MVP.
 - **Decisões consolidadas** — A configuração inicial exige uma lista com pelo menos uma disciplina. As avulsas exigem lista ativa após o tutorial, inclusive se estiver vazia. O nome livre permanece no registro, e estudar fora da vez dentro da lista preserva a disciplina pendente.
-- **Pendências de execução** — Fixar as versões em W1. Concluir a arte do livro aberto com setas de rotação e validar os fluxos implementados. Em W4, conferir domínio, DNS, HTTPS e build na integração Cloudflare–GitHub, definir metas e massa de desempenho e levantar logs e retenção da hospedagem (PT-006).
-- **Aprovação** — Asher aprovou os quatro documentos após a revisão final e confirmou os vínculos de lista e disciplina no estudo antecipado. W3 verifica esses vínculos no histórico e a preservação da disciplina pendente.
+- **Pendências de homologação** — A matriz de W4 registra as verificações realizadas e as pendentes. O acompanhamento do build na integração Cloudflare–GitHub, do desempenho e dos logs da hospedagem permanece em PT-006 no [PRD](PRD.md).
+- **Aprovação** — Asher aprovou os quatro documentos após a revisão final e confirmou os vínculos de lista e disciplina no estudo antecipado. Em 06/12/2026, aprovou o MVP e confirmou [Estudo Rotativo.png](../public/Estudo%20Rotativo.png) como logotipo único.
