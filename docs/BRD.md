@@ -1,11 +1,11 @@
 # Business Record Decision (BRD)
 
 **Projeto:** App Estudo Rotativo (nome de trabalho)\
-**Versão:** 0.18\
-**Estado:** Aprovado\
-**Data:** 02/12/2026\
-**Revisão de escopo:** Incorpora o recorte de lançamento confirmado por Asher em 02/12/2026.
-**Fontes:** Entrevista de negócio e respostas de Asher à validação da versão 0.13, de 01/12/2026.
+**Versão:** 0.19\
+**Estado:** Em validação\
+**Data:** 06/12/2026\
+**Revisão de escopo:** Lista ativa e importação de dados ao vincular a conta no pós-MVP.\
+**Fontes:** Entrevista de negócio e decisões de Asher na conversa do projeto.
 
 ## 1. Contexto e problema
 
@@ -76,6 +76,9 @@ Estudantes de qualquer idade precisam saber o que estudar a seguir e recuperar o
 
 - **RQ-001 — Uso offline:** Sem conexão, o estudante pode consultar listas, histórico e notas disponíveis no aparelho e iniciar, encerrar e editar sessões.
 - **RQ-002 — Backup e sincronização:** No pós-MVP, uma conta permite fazer backup e sincronizar os dados entre aparelhos com conexão à internet.
+- **Lista ativa e vínculo da conta:** Aparelhos vinculados à mesma conta seguem a lista ativa da conta quando sincronizam. Sem conta, o aparelho usa sua lista ativa local. Antes de confirmar o vínculo, o app explica que os dados locais serão preservados e informa o que será enviado. Ao vincular um aparelho a uma conta que já tem listas, o app mantém as listas da conta, importa as listas do aparelho com o sufixo ` - local` e ativa a lista da conta. Disciplinas de mesmo nome continuam com seus vínculos de origem, e as sessões e notas permanecem associadas aos registros correspondentes.
+- **Aceite do vínculo:** Com três listas na conta e duas criadas em um celular sem conta, mostrar o aviso antes do vínculo. Após a confirmação e a primeira sincronização, conferir cinco listas, as duas importadas com ` - local`, os registros associados preservados e a lista da conta ativa no celular.
+- **Propostas a validar:** Na primeira vinculação a uma conta sem listas, manter os nomes e a lista ativa do aparelho. Em caso de colisão depois de acrescentar o sufixo, numerar as importadas (` - local 2`, ` - local 3`). Se uma sessão estiver em andamento, aplicar a nova seleção depois de encerrá-la, conforme RN-016. Em aparelho vinculado sem internet, manter disponível a última lista ativa conhecida nele e voltar a seguir a seleção da conta na próxima sincronização.
 - **RQ-003 — Restauração:** No pós-MVP, ao trocar ou perder o aparelho, o estudante pode restaurar listas, histórico e notas a partir de um backup, com conexão à internet.
 - **Conflito de sincronização:** Se dois aparelhos alterarem offline a mesma sessão, o estudante pode revisar as duas versões e corrigir o registro ou escolher qual versão prevalece.
 - **Restauração com registros existentes:** A restauração preserva os itens já existentes no aparelho e recupera os itens ausentes do backup.
@@ -85,6 +88,8 @@ Estudantes de qualquer idade precisam saber o que estudar a seguir e recuperar o
 - **RQ-004 — Preservação em atualizações:** Atualizar a ferramenta preserva listas, rotação, sessões, notas e rascunhos. No pós-MVP, vincular uma conta preserva os dados locais e permite sincronizar os registros existentes.
 
 ## 4. Revisão e aprovação
+
+- **Revisão 0.19 em validação.** Registra o comportamento de lista ativa e importação no vínculo. A revisão 0.18 segue como base aprovada até a validação desta revisão. Após o aceite, refletir as novas regras no RF-008 e na PT-007 do [PRD](PRD.md).
 
 - **Aprovação da revisão 0.18.** Após a revisão final, Asher confirmou que o estudo antecipado mantém os vínculos com a lista e a disciplina. O registro entra no histórico da disciplina e preserva a vez pendente.
 
