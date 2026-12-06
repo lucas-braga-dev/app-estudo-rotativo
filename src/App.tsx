@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Play } from 'lucide-react';
-import { accountsEnabled } from './auth/account';
-import AccountProfile from './components/AccountProfile';
+import { accountConfig } from './auth/config';
 import { OpenSession, SessionHistory, StartSession, sessionDiscipline } from './components/StudySessions';
 import { historyOrder } from './domain/sessions';
 import Help from './components/Help';
@@ -16,6 +15,8 @@ import {
 } from './storage/workspace';
 
 const buildVersion = import.meta.env.VITE_APP_BUILD || 'desenvolvimento';
+const accountsEnabled = accountConfig(import.meta.env) !== null;
+const AccountProfile = lazy(() => import('./components/AccountProfile'));
 type Page = 'inicio' | 'listas' | 'ajuda' | 'perfil';
 
 interface HomeProps {
@@ -196,7 +197,11 @@ export default function App() {
         {workspace && !tutorialPending && visiblePage === 'ajuda' && (
           <Help onChange={refresh} onDataCleared={() => setPage('inicio')} />
         )}
-        {accountsEnabled && !tutorialPending && visiblePage === 'perfil' && <AccountProfile online={online} />}
+        {accountsEnabled && !tutorialPending && visiblePage === 'perfil' && (
+          <Suspense fallback={<p role="status">Abrindo o perfil…</p>}>
+            <AccountProfile online={online} />
+          </Suspense>
+        )}
       </main>
 
       <span data-testid="build-version" hidden>Build {buildVersion}</span>

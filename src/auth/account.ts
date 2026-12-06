@@ -1,20 +1,16 @@
 import { AuthClient, type AuthError } from '@supabase/auth-js';
+import { accountConfig } from './config';
 
-const projectUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
-const publicKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
-
-export const accountsEnabled = import.meta.env.VITE_ACCOUNTS_ENABLED === 'true'
-  && /^https:\/\/[a-z0-9.-]+(?::\d+)?\/?$/i.test(projectUrl ?? '')
-  && /^sb_publishable_[\w-]+$/.test(publicKey ?? '');
+const config = accountConfig(import.meta.env);
 
 let client: InstanceType<typeof AuthClient> | undefined;
 
 function auth() {
-  if (!accountsEnabled) throw new Error('Contas indisponíveis');
+  if (!config) throw new Error('Contas indisponíveis');
   client ??= new AuthClient({
-    url: `${projectUrl!.replace(/\/$/, '')}/auth/v1`,
-    headers: { apikey: publicKey!, Authorization: `Bearer ${publicKey}` },
-    storageKey: `estudo-rotativo-auth:${projectUrl!.replace(/\/$/, '')}`,
+    url: `${config.origin}/auth/v1`,
+    headers: { apikey: config.key, Authorization: `Bearer ${config.key}` },
+    storageKey: `estudo-rotativo-auth:${config.origin}`,
     detectSessionInUrl: false,
   });
   return client;

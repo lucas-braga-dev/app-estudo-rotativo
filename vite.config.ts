@@ -1,14 +1,15 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { accountConfig } from './src/auth/config.ts';
 
-const contentSecurityPolicy = [
+const contentSecurityPolicy = (authOrigin?: string) => [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
-  "connect-src 'self'",
+  authOrigin ? `connect-src 'self' ${authOrigin}` : "connect-src 'self'",
   "worker-src 'self'",
   "manifest-src 'self'",
   "object-src 'none'",
@@ -16,16 +17,17 @@ const contentSecurityPolicy = [
   "form-action 'self'",
 ].join('; ');
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     {
       name: 'production-content-security-policy',
       apply: 'build',
       transformIndexHtml(html) {
+        const accounts = accountConfig(loadEnv(mode, process.cwd(), 'VITE_'));
         return html.replace(
           '<meta name="theme-color"',
-          `<meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy}" />\n    <meta name="theme-color"`,
+          `<meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy(accounts?.origin)}" />\n    <meta name="theme-color"`,
         );
       },
     },
@@ -60,4 +62,4 @@ export default defineConfig({
       },
     }),
   ],
-});
+}));
