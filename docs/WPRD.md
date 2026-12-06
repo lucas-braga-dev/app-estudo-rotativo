@@ -40,6 +40,19 @@
 - Conferir os cenários do VARD em tela estreita, tela ampla e texto ampliado. Verificar foco, nomes acessíveis dos ícones, navegação por teclado e leitura das janelas de sessão e histórico.
 - Homologar com dados fictícios. Verificar RF-001 a RF-007 e RF-010 antes de publicar. Registrar a configuração de DNS e HTTPS, a compilação no Cloudflare e os resultados na origem canônica.
 
+### Homologação de W4 em 06/12/2026
+
+| Cenário | Evidência ou condição para concluir |
+| --- | --- |
+| Fluxos automatizados | Windows, Node.js 24.11.1 e Playwright 1.65.2 com Chromium 159.0.8154.6, Firefox 159.0 e WebKit 27.2. Cobertura do primeiro acesso até as notas no histórico, incluindo ativação por teclado, texto a 200% em tela de 390 px e reabertura da janela de conclusão após Esc. A atualização entre dois builds locais verifica a preservação de dados e o cenário monitora requisições para origens externas. |
+| Instalação e reabertura offline no Windows | A versão publicada na origem oficial foi instalada no Chrome 158.0.8127.108 com perfil temporário. Abriu em modo independente e reabriu com a rede desabilitada no navegador. A instalação de teste foi removida. |
+| Instalação e atualização em Android e iOS | Pendentes em aparelhos reais. Registrar modelo, sistema e navegador. Instalar a partir da origem oficial, criar uma sessão concluída e deixar um rascunho aberto. Reabrir pelo ícone em modo avião. Após uma atualização na mesma origem, conferir lista, rotação, rascunho e histórico. |
+| Leitor de tela | Pendente com tecnologia assistiva. Percorrer a configuração inicial, a primeira sessão e a consulta do histórico. Registrar anúncio dos campos, erros, estado da sessão, títulos dos diálogos e retorno de foco. |
+| Hipóteses de rotação e retomada | Inconclusivas até a avaliação com estudantes. Usar uma lista fictícia com duas disciplinas. Pedir que concluam a primeira sessão, indiquem o que estudar em seguida e recuperem as notas pelo filtro de tópico. Anotar conclusão sem ajuda e obstáculos observados. |
+| Publicação e logs | DNS e HTTPS verificados. A origem oficial serviu o manifesto e o service worker via Cloudflare. A confirmação do build vinculado ao commit e o inventário de categorias, destinos e prazos de descarte dos logs dependem do painel do projeto. |
+
+As instruções de instalação da Ajuda seguem a documentação do [Chrome para Android](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&hl=pt-BR), do [Safari no iPhone](https://support.apple.com/guide/iphone/iphea86e5236/ios), do [Chrome para computador](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DDesktop&hl=pt-BR) e do [Microsoft Edge](https://support.microsoft.com/pt-br/edge/install-manage-or-uninstall-apps-in-microsoft-edge).
+
 ## 3. Fluxo de trabalho e uso de *skills*
 
 | Rotina | Quando | Execução e evidência |

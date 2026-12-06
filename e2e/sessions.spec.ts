@@ -46,6 +46,11 @@ test('retoma notas, bloqueia outra aba, corrige meia-noite e preserva a vez no e
   await page.reload();
   await page.getByRole('button', { name: 'Encerrar a sessão', exact: true }).click();
   await expect(ending.getByLabel('Notas')).toHaveValue('x'.repeat(500));
+  await page.keyboard.press('Escape');
+  await expect(ending).toHaveCount(0);
+  await page.getByRole('button', { name: 'Encerrar a sessão', exact: true }).click();
+  await expect(ending.getByLabel('Notas')).toHaveValue('x'.repeat(500));
+  await expect(ending.getByRole('combobox', { name: 'Tipo', exact: true })).toHaveValue('teorica');
   await ending.getByRole('button', { name: 'Corrigir intervalo' }).click();
   await ending.getByLabel('Início', { exact: true }).fill('2026-11-24T23:50');
   await ending.getByLabel('Término', { exact: true }).fill('2026-11-24T00:20');

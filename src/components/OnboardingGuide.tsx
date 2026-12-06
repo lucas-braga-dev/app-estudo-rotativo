@@ -46,7 +46,7 @@ const steps: Record<OnboardingStep, { position: number; title: string; text: str
   finish: {
     position: 9,
     title: 'Tudo pronto',
-    text: 'Conclua a configuração para abrir o Início com a sugestão de estudo e as instruções da primeira sessão.',
+    text: 'Clique em Concluir configuração para abrir o Início com a sugestão de estudo e as instruções da primeira sessão.',
   },
 };
 
