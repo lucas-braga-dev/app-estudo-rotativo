@@ -215,6 +215,8 @@ Iniciar com E4 e repetir as verificações em E5 antes de publicar cada entrega.
 
 **Sequência do pós-MVP (06/12/2026).** Asher definiu contas como primeira entrega (E4), seguidas por sincronização, backup e restauração (E5).
 
+**Homologação local de E4.** Asher confirmou a chegada do código por SMTP, a criação da conta em janela anônima e o acesso à mesma conta em janela normal. Também confirmou a expiração do código, o bloqueio após solicitações repetidas, a saída com preservação dos registros locais e a retomada da confirmação após recarregar a página (`41cd2a7`). Confirmou ainda a edição de nomes de disciplinas (`3578d1a`). A ativação pública de contas segue condicionada à resolução de PT-002.
+
 **Aprovação da revisão 0.21.** Após a revisão final, Asher confirmou os vínculos de lista e disciplina no estudo antecipado. RF-002 cobre a preservação da vez pendente, e RF-003 cobre a sugestão de tipo a partir do histórico da disciplina. As verificações de execução e lançamento continuam previstas no WPRD.
 
 **Revisão 0.21.** Incorpora as regras de primeiro acesso, sessão avulsa, estudo fora da vez e cores de disciplinas para o MVP.
