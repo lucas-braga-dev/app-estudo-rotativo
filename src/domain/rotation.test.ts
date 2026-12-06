@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Discipline, DisciplineCategory, ListItem } from './models';
+import type { Discipline, DisciplineCategory, ListItem, StudyList } from './models';
 import {
   nextPendingItemId,
   pendingAfterRemoval,
   reorderListItems,
+  rotationAfterCompletion,
   suggestCircularOrder,
 } from './rotation';
 
@@ -93,6 +94,17 @@ describe('rotação por identidade', () => {
     expect(reordered.map((item) => item.id)).toEqual(['C', 'B', 'A']);
     expect(reordered.find((item) => item.id === pending)?.position).toBe(1);
     expect(pending).toBe('B');
+  });
+
+  it('usa o sucessor na ordem atual e rejeita um segundo avanço da mesma vez', () => {
+    const list: StudyList = { id: 'lista', name: 'Lista', color: '#165944', createdAt: 1, pendingItemId: 'B' };
+    const reordered = items(['C', 'B', 'A']);
+    const completion = { generation: list.id, step: 0, itemId: 'B' };
+    const changes = rotationAfterCompletion(list, reordered, completion);
+
+    expect(changes).toEqual({ pendingItemId: 'A', rotationTurn: { generation: list.id, step: 1 } });
+    expect(rotationAfterCompletion({ ...list, ...changes }, reordered, completion)).toBeUndefined();
+    expect(rotationAfterCompletion(list, items(['C', 'A']), completion)).toBeUndefined();
   });
 
   it('rejeita uma ordem que omita ou duplique itens', () => {

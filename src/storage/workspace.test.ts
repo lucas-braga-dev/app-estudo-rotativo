@@ -189,6 +189,41 @@ describe('sessões concorrentes', () => {
     expect(pending?.disciplineId).toBe(historia.id);
     expect(workspace.sessions).toHaveLength(1);
     expect(workspace.sessions[0].status).toBe('concluida');
+    expect(workspace.sessions[0].rotationCompletion).toMatchObject({ generation: list.id, step: 0 });
+    expect(workspace.lists[0].rotationTurn).toEqual({ generation: list.id, step: 1 });
+  });
+
+  it('identifica a mesma vez em bancos offline e distingue uma nova volta pelo mesmo item', async () => {
+    const deviceA = testDatabase('aparelho-a');
+    const deviceB = testDatabase('aparelho-b');
+    const list = await createList(deviceA, 'Estudos');
+    const discipline = await createDiscipline(deviceA, 'Redes', 'exatas');
+    await addDisciplineToList(deviceA, list.id, discipline.id);
+    await completeTutorial(deviceA);
+    await deviceB.studyLists.bulkAdd(await deviceA.studyLists.toArray());
+    await deviceB.listItems.bulkAdd(await deviceA.listItems.toArray());
+    await deviceB.disciplines.bulkAdd(await deviceA.disciplines.toArray());
+    await deviceB.preferences.bulkAdd(await deviceA.preferences.toArray());
+
+    async function study(device: EstudoRotativoDatabase) {
+      const draft = await startSession(device, list.id, {
+        topic: 'Redes locais', disciplineId: discipline.id, freeDiscipline: '', type: 'teorica',
+      });
+      await completeSession(device, draft.id, 'teorica', '', null, null);
+      return (await device.sessions.get(draft.id))!;
+    }
+
+    const first = await study(deviceA);
+    const second = await study(deviceB);
+    const next = await study(deviceA);
+    expect(first.id).not.toBe(second.id);
+    expect(first.rotationCompletion).toEqual(second.rotationCompletion);
+    expect(next.rotationCompletion).toEqual({ ...first.rotationCompletion, step: 1 });
+
+    await restartListRotation(deviceB, list.id);
+    const restarted = await study(deviceB);
+    expect(restarted.rotationCompletion?.generation).not.toBe(list.id);
+    expect(restarted.rotationCompletion?.step).toBe(0);
   });
 });
 

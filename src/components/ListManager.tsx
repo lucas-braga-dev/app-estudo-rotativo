@@ -45,6 +45,7 @@ function ListEditor({ activeList, workspace, onChange, onboarding, onAddPanelOpe
   ));
   const [draftDisciplines, setDraftDisciplines] = useState<Discipline[]>(workspace.disciplines);
   const [pendingItemId, setPendingItemId] = useState(activeList.pendingItemId);
+  const [restartRotation, setRestartRotation] = useState(false);
   const [disciplineName, setDisciplineName] = useState('');
   const [editingNameId, setEditingNameId] = useState<string | null>(null);
   const [disciplineNames, setDisciplineNames] = useState(new Map<string, string>());
@@ -173,7 +174,9 @@ function ListEditor({ activeList, workspace, onChange, onboarding, onAddPanelOpe
     try {
       await saveListConfiguration(
         database, activeList.id, listName, listColor, items, draftDisciplines, pendingItemId, disciplineNames,
+        restartRotation,
       );
+      setRestartRotation(false);
       setDraftDisciplines(draftDisciplines.map((discipline) => {
         const name = disciplineNames.get(discipline.id);
         return name !== undefined && items.some((item) => item.disciplineId === discipline.id)
@@ -238,7 +241,11 @@ function ListEditor({ activeList, workspace, onChange, onboarding, onAddPanelOpe
               <RotateCcw aria-hidden="true" />
             </button>
             <button type="button" className="icon-button toolbar-icon" aria-label="Reiniciar rotação pelo primeiro" title="Reiniciar rotação pelo primeiro"
-              onClick={() => { setPendingItemId(items[0]?.id ?? null); notify('Rotação reiniciada pelo primeiro item.'); }} disabled={busy || items.length === 0}>
+              onClick={() => {
+                setPendingItemId(items[0]?.id ?? null);
+                setRestartRotation(true);
+                notify('Rotação reiniciada pelo primeiro item.');
+              }} disabled={busy || items.length === 0}>
               <ListRestart aria-hidden="true" />
             </button>
           </div>

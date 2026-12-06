@@ -217,6 +217,7 @@ export async function saveListConfiguration(
   disciplines: Discipline[],
   pendingItemId: string | null,
   disciplineNames: ReadonlyMap<string, string> = new Map(),
+  restartRotation = false,
 ): Promise<void> {
   await target.transaction('rw', [
     target.studyLists, target.listItems, target.disciplines, target.sessions,
@@ -263,6 +264,7 @@ export async function saveListConfiguration(
       name: requiredName(name, 'da lista'),
       color: validColor(color),
       pendingItemId: nextPendingItemId,
+      ...(restartRotation && { rotationTurn: { generation: crypto.randomUUID(), step: 0 } }),
     });
   });
 }
@@ -376,7 +378,10 @@ export async function restartListRotation(
     const list = await target.studyLists.get(listId);
     if (!list) throw new Error('A lista não foi encontrada.');
     const items = orderedListItems(await target.listItems.where('listId').equals(listId).toArray());
-    await target.studyLists.update(listId, { pendingItemId: items[0]?.id ?? null });
+    await target.studyLists.update(listId, {
+      pendingItemId: items[0]?.id ?? null,
+      rotationTurn: { generation: crypto.randomUUID(), step: 0 },
+    });
   });
 }
 
@@ -389,7 +394,10 @@ export async function advanceListRotation(
     const list = await target.studyLists.get(listId);
     if (!list) throw new Error('A lista não foi encontrada.');
     const items = await target.listItems.where('listId').equals(listId).toArray();
-    await target.studyLists.update(listId, { pendingItemId: nextPendingItemId(items, list.pendingItemId) });
+    await target.studyLists.update(listId, {
+      pendingItemId: nextPendingItemId(items, list.pendingItemId),
+      rotationTurn: { generation: crypto.randomUUID(), step: 0 },
+    });
   });
 }
 

@@ -1,5 +1,5 @@
 import type { SessionType, StudySession } from '../domain/models';
-import { nextPendingItemId, orderedListItems } from '../domain/rotation';
+import { currentRotationTurn, pendingListItem, rotationAfterCompletion } from '../domain/rotation';
 import { parseLocalDateTime } from '../domain/sessions';
 import type { EstudoRotativoDatabase } from './database';
 import { DEFERRED_ACTIVE_LIST } from './initialImport';
@@ -92,19 +92,23 @@ export async function completeSession(
     if (!session) throw new Error('Sessão indisponível.');
     if (session.status === 'concluida') return;
     const interval = sessionInterval(automaticEnd ? { ...session, endedAt: null, endOffset: null } : session, start, end);
-    await target.sessions.update(id, { ...interval, status: 'concluida', type, notes });
+    const list = session.listId ? await target.studyLists.get(session.listId) : undefined;
+    const items = list ? await target.listItems.where('listId').equals(list.id).toArray() : [];
+    const pending = list && pendingListItem(items, list.pendingItemId);
+    const rotationCompletion = list && pending && pending.disciplineId === session.disciplineId
+      ? { ...currentRotationTurn(list), itemId: pending.id }
+      : undefined;
+    const rotation = list && rotationCompletion ? rotationAfterCompletion(list, items, rotationCompletion) : undefined;
+
+    await target.sessions.update(id, {
+      ...interval, status: 'concluida', type, notes,
+      ...(rotationCompletion && { rotationCompletion }),
+    });
+    if (list && rotation) await target.studyLists.update(list.id, rotation);
     const deferred = await target.preferences.get(DEFERRED_ACTIVE_LIST);
     if (deferred) {
       await target.preferences.put({ key: ACTIVE_LIST_PREFERENCE, value: deferred.value });
       await target.preferences.delete(DEFERRED_ACTIVE_LIST);
-    }
-    if (!session.listId) return;
-    const list = await target.studyLists.get(session.listId);
-    if (!list) return;
-    const items = orderedListItems(await target.listItems.where('listId').equals(list.id).toArray());
-    const pending = items.find((item) => item.id === list.pendingItemId) ?? items[0];
-    if (pending && pending.disciplineId === session.disciplineId) {
-      await target.studyLists.update(list.id, { pendingItemId: nextPendingItemId(items, pending.id) });
     }
   });
 }

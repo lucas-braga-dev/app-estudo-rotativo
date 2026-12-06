@@ -16,6 +16,16 @@ export interface StudyList {
   color: string;
   pendingItemId: string | null;
   createdAt: number;
+  rotationTurn?: RotationTurn;
+}
+
+export interface RotationTurn {
+  generation: string;
+  step: number;
+}
+
+export interface RotationCompletion extends RotationTurn {
+  itemId: string;
 }
 
 export interface ListItem {
@@ -41,6 +51,7 @@ export interface StudySession {
   disciplineId: string | null;
   freeDiscipline: string | null;
   deletedListColor?: string;
+  rotationCompletion?: RotationCompletion;
 }
 
 export interface Preference {

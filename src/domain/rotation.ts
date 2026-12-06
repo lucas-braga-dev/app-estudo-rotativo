@@ -1,4 +1,30 @@
-import type { Discipline, ListItem } from './models';
+import type { Discipline, ListItem, RotationCompletion, RotationTurn, StudyList } from './models';
+
+export function currentRotationTurn(list: StudyList): RotationTurn {
+  // Older copies of the same list must agree on the first turn after updating.
+  return list.rotationTurn ?? { generation: list.id, step: 0 };
+}
+
+export function rotationAfterCompletion(
+  list: StudyList,
+  items: ListItem[],
+  completion: RotationCompletion,
+): Pick<StudyList, 'pendingItemId' | 'rotationTurn'> | undefined {
+  const turn = currentRotationTurn(list);
+  if (turn.generation !== completion.generation || turn.step !== completion.step) return;
+
+  const pending = pendingListItem(items, list.pendingItemId);
+  if (pending?.id !== completion.itemId) return;
+
+  return {
+    pendingItemId: nextPendingItemId(items, pending.id),
+    rotationTurn: { generation: turn.generation, step: turn.step + 1 },
+  };
+}
+
+export function pendingListItem(items: ListItem[], pendingItemId: string | null): ListItem | undefined {
+  return items.find((item) => item.id === pendingItemId) ?? orderedListItems(items)[0];
+}
 
 export function orderedListItems(items: ListItem[]): ListItem[] {
   return [...items].sort((first, second) => first.position - second.position || first.id.localeCompare(second.id));
