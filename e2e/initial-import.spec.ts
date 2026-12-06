@@ -7,28 +7,39 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
   const email = 'estudante@example.test';
   const requests: Array<{ p_operation_id: string; p_payload: ImportSnapshot }> = [];
 
-  await page.route('https://accounts.example.test/**', async (route) => {
-    const request = route.request();
-    const pathname = new URL(request.url()).pathname;
-    if (pathname === '/auth/v1/otp') return route.fulfill({ json: {} });
+  await page.exposeFunction('mockSupabase', (pathname: string, input: string) => {
+    if (pathname === '/auth/v1/otp') return { json: {} };
     if (pathname === '/auth/v1/verify') {
-      return route.fulfill({ json: {
+      return { json: {
         access_token: 'test-access', refresh_token: 'test-refresh', token_type: 'bearer',
         expires_in: 3600, user: { id: ownerId, email },
-      } });
+      } };
     }
-    if (pathname !== '/rest/v1/rpc/import_initial_workspace') return route.abort();
-    const body = request.postDataJSON() as (typeof requests)[number];
+    if (pathname !== '/rest/v1/rpc/import_initial_workspace') return { status: 404, json: {} };
+    const body = JSON.parse(input) as (typeof requests)[number];
     requests.push(body);
-    if (requests.length === 1) return route.fulfill({ status: 503, json: {} });
+    if (requests.length === 1) return { status: 503, json: {} };
 
     const [local] = body.p_payload.lists;
     const remote = { ...local, id: crypto.randomUUID(), name: 'Lista da conta', pendingItemId: null };
-    return route.fulfill({ json: {
+    return { json: {
       ...body.p_payload,
       lists: [{ ...local, name: 'Lista do aparelho - local' }, remote],
       activeListId: remote.id,
-    } });
+    } };
+  });
+  await page.addInitScript(() => {
+    const nativeFetch = window.fetch.bind(window);
+    const testWindow = window as typeof window & {
+      mockSupabase: (path: string, body: string) => Promise<{ status?: number; json: unknown }>;
+    };
+    window.fetch = async (input, init) => {
+      if (typeof input !== 'string' || !input.startsWith('https://accounts.example.test/')) {
+        return nativeFetch(input, init);
+      }
+      const { status = 200, json } = await testWindow.mockSupabase(new URL(input).pathname, String(init?.body));
+      return Response.json(json, { status });
+    };
   });
 
   await page.goto('/');
@@ -38,7 +49,9 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
   await page.getByRole('button', { name: 'Perfil' }).click();
   await page.getByLabel('E-mail', { exact: true }).fill(email);
   await page.getByRole('button', { name: 'Enviar código' }).click();
-  await page.getByLabel('Código de acesso').fill('123456');
+  const code = page.getByLabel('Código de acesso');
+  await expect(code).toBeVisible();
+  await code.fill('123456');
   await page.getByRole('button', { name: 'Confirmar código' }).click();
 
   const link = page.getByRole('button', { name: 'Vincular dados deste aparelho' });
