@@ -54,6 +54,24 @@ test('exige o tutorial e libera o Início com uma única disciplina após reabri
   await expect(page.getByRole('heading', { name: 'Sessão planejada' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Configure sua primeira lista' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Redes', exact: true })).toBeVisible();
+
+  const guideToStudy = page.getByRole('complementary', { name: 'Sua primeira sessão' });
+  await expect(guideToStudy).toContainText('Iniciar sessão');
+  await expect(guideToStudy).toContainText('Concluir sessão');
+  await expect(guideToStudy).toContainText('Histórico');
+  await page.getByRole('button', { name: 'Iniciar sessão', exact: true }).click();
+  const start = page.getByRole('dialog', { name: 'Iniciar sessão' });
+  await start.getByLabel('Tópico', { exact: true }).fill('Modelo OSI');
+  await start.getByRole('button', { name: 'Iniciar estudo' }).click();
+  await page.getByRole('button', { name: 'Encerrar a sessão', exact: true }).click();
+  const ending = page.getByRole('dialog', { name: 'Encerrar sessão' });
+  await ending.getByLabel('Tipo', { exact: true }).selectOption('teorica');
+  await ending.getByLabel('Notas').fill('Revisar a camada de transporte.');
+  await ending.getByRole('button', { name: 'Concluir sessão', exact: true }).click();
+  await expect(page.getByText('Abra o cartão da sessão no Histórico', { exact: false })).toBeVisible();
+  await expect(guideToStudy).toHaveCount(0);
+  await page.getByRole('button', { name: 'Modelo OSI', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Detalhes da sessão' })).toContainText('Revisar a camada de transporte.');
 });
 
 test('revisa a ordem, compartilha cores e escolhe o sucessor ao remover o pendente', async ({ page }) => {

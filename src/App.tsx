@@ -25,6 +25,7 @@ function Home({ workspace, onManageLists }: HomeProps) {
   const [starting, setStarting] = useState(false);
   const [notice, setNotice] = useState('');
   const open = workspace.sessions.find((session) => session.status === 'aberta');
+  const firstSession = !workspace.sessions.some((session) => session.status === 'concluida');
   const activeList = workspace.lists.find((list) => list.id === workspace.activeListId);
   const items = activeList
     ? orderedListItems(workspace.listItems.filter((item) => item.listId === activeList.id))
@@ -37,7 +38,9 @@ function Home({ workspace, onManageLists }: HomeProps) {
       {notice && <p role="status">{notice}</p>}
       {open ? (
         <OpenSession key={open.id} session={open} discipline={sessionDiscipline(open, workspace)}
-          onComplete={() => setNotice('Sessão concluída.')} />
+          onComplete={() => setNotice(firstSession
+            ? 'Sessão concluída. Abra o cartão da sessão no Histórico para consultar suas notas.'
+            : 'Sessão concluída.')} />
       ) : (
         <section
           className="card study planned"
@@ -65,6 +68,16 @@ function Home({ workspace, onManageLists }: HomeProps) {
           disciplines={workspace.disciplines.filter((discipline) => items.some((item) => item.disciplineId === discipline.id))}
           history={workspace.sessions.filter((session) => session.status === 'concluida').sort(historyOrder)}
           onClose={() => setStarting(false)} />
+      )}
+      {firstSession && activeList && (
+        <aside className="card" aria-labelledby="first-session-title">
+          <h2 id="first-session-title">Sua primeira sessão</h2>
+          <ol>
+            <li>Use <strong>{pendingDiscipline ? 'Iniciar sessão' : 'Iniciar avulsa'}</strong>, informe o tópico e selecione <strong>Iniciar estudo</strong>.</li>
+            <li>Ao terminar, use <strong>Encerrar a sessão</strong>, escolha o tipo, registre suas notas e selecione <strong>Concluir sessão</strong>.</li>
+            <li>No <strong>Histórico</strong>, abra o cartão pelo tópico para consultar suas notas.</li>
+          </ol>
+        </aside>
       )}
       <SessionHistory workspace={workspace} />
     </section>
