@@ -1,6 +1,7 @@
 import type { EstudoRotativoDatabase } from './database';
 import type { CompletedImport } from './initialImport';
 import type { Discipline, ListItem, RotationTurn, StudyList, StudySession } from '../domain/models';
+import { currentRotationTurn, orderedListItems } from '../domain/rotation';
 import { deletedListPreference, setAccountActiveList } from './workspace';
 
 const recordKinds = ['disciplines', 'lists', 'listItems', 'sessions'] as const;
@@ -135,6 +136,14 @@ function isListItem(value: Record<string, unknown>): value is Record<string, unk
 
 type RevisedRecord = { revision: bigint; value: Record<string, unknown> | null };
 
+function sameRotationOrder(local: ListItem[], remote: ListItem[]): boolean {
+  const localOrder = orderedListItems(local);
+  const remoteOrder = orderedListItems(remote);
+  return localOrder.length === remoteOrder.length && localOrder.every((item, index) =>
+    item.id === remoteOrder[index].id && item.disciplineId === remoteOrder[index].disciplineId,
+  );
+}
+
 export async function integrateNewRecords(
   target: EstudoRotativoDatabase,
   binding: CompletedImport,
@@ -142,7 +151,7 @@ export async function integrateNewRecords(
 ): Promise<void> {
   await target.transaction('rw', [
     target.initialImports, target.receivedRevisions, target.sessions, target.disciplines,
-    target.studyLists, target.listItems, target.preferences,
+    target.studyLists, target.listItems, target.preferences, target.sessionOutbox,
   ], async () => {
     const current = await target.initialImports.get(binding.accountId);
     if (!current || !('completedAt' in current) || current.completedAt !== binding.completedAt
@@ -150,7 +159,7 @@ export async function integrateNewRecords(
       throw new Error('A consulta já não corresponde a este vínculo.');
     }
     const limit = BigInt(through);
-    if (limit <= BigInt(current.integratedWorkspaceCursor ?? '0')) return;
+    if (limit <= BigInt(current.integratedRotationCursor ?? '0')) return;
 
     const latest = {
       disciplines: new Map<string, RevisedRecord>(),
@@ -194,12 +203,32 @@ export async function integrateNewRecords(
     }
 
     let hasBlockedRecords = false;
+    const openSession = await target.sessions.where('status').equals('aberta').first();
+    const outbox = await target.sessionOutbox.where('accountId').equals(binding.accountId).toArray();
+    const pendingRotations = new Set(outbox.flatMap(({ session }) =>
+      session.rotationCompletion && session.listId ? [session.listId] : [],
+    ));
     for (const [id, { value }] of latest.lists) {
-      if (!value || !isStudyList(value) || await target.studyLists.get(id)) continue;
+      if (!value || !isStudyList(value)) continue;
+      const items = itemsByList.get(id) ?? [];
+      const local = await target.studyLists.get(id);
+      if (local) {
+        const localTurn = currentRotationTurn(local);
+        const remoteTurn = value.rotationTurn;
+        if (!remoteTurn || remoteTurn.generation !== localTurn.generation || remoteTurn.step <= localTurn.step) continue;
+
+        const localItems = await target.listItems.where('listId').equals(id).toArray();
+        if (openSession || pendingRotations.has(id) || !items.every(isListItem)
+          || !sameRotationOrder(localItems, items) || !localItems.some((item) => item.id === value.pendingItemId)) {
+          hasBlockedRecords = true;
+          continue;
+        }
+        await target.studyLists.update(id, { pendingItemId: value.pendingItemId, rotationTurn: remoteTurn });
+        continue;
+      }
       if (await target.preferences.get(deletedListPreference(id))
         || await target.sessions.where('listId').equals(id).and((session) => !!session.deletedListColor).first()) continue;
 
-      const items = itemsByList.get(id) ?? [];
       if (!items.every(isListItem)
         || (value.pendingItemId !== null && !items.some((item) => item.id === value.pendingItemId))) {
         hasBlockedRecords = true;
@@ -232,7 +261,7 @@ export async function integrateNewRecords(
         hasBlockedRecords = true;
       }
     }
-    if (!hasBlockedRecords) current.integratedWorkspaceCursor = through;
+    if (!hasBlockedRecords) current.integratedRotationCursor = through;
     await target.initialImports.put(current);
   });
 }

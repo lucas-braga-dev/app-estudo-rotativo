@@ -21,7 +21,7 @@ export interface CompletedImport {
   accountId: string;
   completedAt: number;
   receivedCursor?: string;
-  integratedWorkspaceCursor?: string;
+  integratedRotationCursor?: string;
   appliedActiveListRevision?: string;
   lastRevisionReadAt?: number;
 }

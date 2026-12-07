@@ -272,6 +272,59 @@ describe('armazenamento local', () => {
     reopened.close();
   });
 
+  it('aplica a rotação remota somente após liberar a sessão e o envio local', async () => {
+    const target = new EstudoRotativoDatabase(testName('rotacao-remota'));
+    const list = await createList(target, 'Lista local');
+    const first = { id: 'item-1', listId: list.id, disciplineId: 'disciplina-1', position: 0, originalPosition: 0 };
+    const second = { ...first, id: 'item-2', disciplineId: 'disciplina-2', position: 1, originalPosition: 1 };
+    await target.listItems.bulkAdd([first, second]);
+    await target.studyLists.update(list.id, { pendingItemId: first.id });
+    const draft = { ...buildSmokeSession(), status: 'aberta' as const };
+    await target.sessions.add(draft);
+    const binding = { accountId: 'conta-a', completedAt: 1 };
+    await target.initialImports.add(binding);
+
+    const remoteTurn = { generation: list.id, step: 3 };
+    const through = await receiveWorkspaceRevisions(target, binding, async (_account, after) => parseRevisionPage({
+      version: 1, cursor: '1', hasMore: false, revisions: [{ revision: '1', changes: [
+        { kind: 'lists', id: list.id, value: { ...list, name: 'Nome remoto', pendingItemId: second.id, rotationTurn: remoteTurn } },
+        ...[first, second].map((item) => ({ kind: 'listItems', id: item.id, value: item })),
+      ] }],
+    }, after));
+    await integrateNewRecords(target, binding, through);
+    expect(await target.studyLists.get(list.id)).toMatchObject({ pendingItemId: first.id });
+
+    await target.sessions.delete(draft.id);
+    const queued = { ...buildSmokeSession(), listId: list.id,
+      rotationCompletion: { generation: list.id, step: 0, itemId: first.id } };
+    await target.sessionOutbox.add({ sessionId: queued.id, accountId: binding.accountId, session: queued });
+    await integrateNewRecords(target, binding, through);
+    expect(await target.studyLists.get(list.id)).toMatchObject({ pendingItemId: first.id });
+
+    await sendQueuedSessions(target, binding, async () => 'accepted');
+    await target.listItems.update(second.id, { position: 0 });
+    await target.listItems.update(first.id, { position: 1 });
+    await integrateNewRecords(target, binding, through);
+    expect(await target.studyLists.get(list.id)).toMatchObject({ pendingItemId: first.id });
+
+    await target.listItems.bulkPut([first, second]);
+    await integrateNewRecords(target, binding, through);
+    expect(await target.studyLists.get(list.id)).toEqual({
+      ...list, pendingItemId: second.id, rotationTurn: remoteTurn,
+    });
+
+    const advancedLocally = { pendingItemId: first.id, rotationTurn: { ...remoteTurn, step: 4 } };
+    await target.studyLists.update(list.id, advancedLocally);
+    const next = await receiveWorkspaceRevisions(target, { ...binding, receivedCursor: through }, async (_account, after) =>
+      parseRevisionPage({ version: 1, cursor: '2', hasMore: false, revisions: [
+        { revision: '2', changes: [{ kind: 'lists', id: list.id,
+          value: { ...list, pendingItemId: second.id, rotationTurn: remoteTurn } }] },
+      ] }, after));
+    await integrateNewRecords(target, binding, next);
+    expect(await target.studyLists.get(list.id)).toMatchObject(advancedLocally);
+    target.close();
+  });
+
   it('preserva o envio inicial após reabertura e gravações concorrentes', async () => {
     const name = testName('envio-inicial');
     const firstTab = new EstudoRotativoDatabase(name);
