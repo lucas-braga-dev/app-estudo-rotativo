@@ -9,3 +9,9 @@ test-results/
 .env
 .env.*
 !.env.example
+
+# Artefatos locais do Supabase e bancos descartáveis de teste
+/supabase/.branches/
+/supabase/.temp/
+/supabase/snippets/
+/.pg-*-test/
