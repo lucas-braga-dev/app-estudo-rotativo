@@ -21,8 +21,16 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
       readCursors.push(after);
       if (readCursors.length === 2) return { status: 503, json: {} };
       const cursor = after === '0' ? '1' : '2';
+      const id = 'a0000000-0000-4000-8000-000000000001';
       return { json: { version: 1, cursor, hasMore: cursor === '1', revisions: [{
-        revision: cursor, changes: [{ kind: 'activeListId', value: null }],
+        revision: cursor, changes: cursor === '1' ? [{ kind: 'activeListId', value: null }] : [{
+          kind: 'sessions', id, value: {
+            id, status: 'concluida', topic: 'Sessão recebida da conta', type: 'teorica',
+            startedAt: '2026-12-06T12:00:00.000Z', endedAt: '2026-12-06T12:30:00.000Z',
+            startOffset: 180, endOffset: 180, registeredAt: 1796558400000, notes: 'Revisar',
+            listId: null, disciplineId: null, freeDiscipline: null,
+          },
+        }],
       }] } };
     }
     if (pathname !== '/rest/v1/rpc/import_initial_workspace') return { status: 404, json: {} };
@@ -88,11 +96,12 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
   await page.getByRole('button', { name: 'Perfil' }).click();
   await checkRevisions.click();
   await expect(page.getByText('Última consulta concluída em')).toBeVisible();
-  await expect(page.getByText('As revisões recebidas estão salvas')).toBeVisible();
+  await expect(page.getByText('As sessões novas com disciplina disponível entram no Histórico.')).toBeVisible();
   expect(readCursors).toEqual(['0', '1', '1']);
 
   await page.getByRole('button', { name: 'Início', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Lista Lista da conta' })).toBeVisible();
+  await expect(page.getByText('Sessão recebida da conta')).toBeVisible();
   await page.getByRole('button', { name: 'Listas', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Lista do aparelho - local', exact: true })).toBeVisible();
 });

@@ -10,7 +10,7 @@ import {
 import { applyInitialImport, prepareInitialImport } from './initialImport';
 import { clearWorkspace, createList, loadWorkspace } from './workspace';
 import { completeSession } from './sessions';
-import { parseRevisionPage, receiveWorkspaceRevisions } from './workspaceRevisions';
+import { integrateNewSessions, parseRevisionPage, receiveWorkspaceRevisions } from './workspaceRevisions';
 
 const databaseNames = new Set<string>();
 
@@ -111,6 +111,39 @@ describe('armazenamento local', () => {
     }] }, '0')).toThrow();
     expect(() => parseRevisionPage({ version: 1, cursor: '1', hasMore: false, revisions: [] }, '0')).toThrow();
     expect(() => parseRevisionPage({ version: 1, cursor: '0', hasMore: true, revisions: [] }, '0')).toThrow();
+  });
+
+  it('integra sessões inéditas sem alterar registros locais, restaurar excluídos ou avançar a rotação', async () => {
+    const target = new EstudoRotativoDatabase(testName('integracao'));
+    const list = await createList(target, 'Lista local');
+    const local = await createSmokeSession(target);
+    const remote = {
+      ...buildSmokeSession(),
+      listId: list.id,
+      rotationCompletion: { generation: list.id, step: 0, itemId: 'item' },
+    };
+    const removed = buildSmokeSession();
+    const binding = { accountId: 'conta-a', completedAt: 1 };
+    await target.initialImports.add(binding);
+
+    const through = await receiveWorkspaceRevisions(target, binding, async (_account, after) => parseRevisionPage({
+      version: 1, cursor: '2', hasMore: false, revisions: [
+        { revision: '1', changes: [
+          { kind: 'sessions', id: local.id, value: { ...local, notes: 'Notas remotas' } },
+          { kind: 'sessions', id: remote.id, value: remote },
+          { kind: 'sessions', id: removed.id, value: removed },
+        ] },
+        { revision: '2', changes: [{ kind: 'sessions', id: removed.id, value: null }] },
+      ],
+    }, after));
+    await integrateNewSessions(target, binding, through);
+    await integrateNewSessions(target, binding, through);
+    expect(await target.sessions.count()).toBe(2);
+    expect(await target.sessions.get(remote.id)).toEqual(remote);
+    expect(await target.sessions.get(local.id)).toEqual(local);
+    expect(await target.studyLists.get(list.id)).toEqual(list);
+    expect(await target.receivedRevisions.count()).toBe(2);
+    target.close();
   });
 
   it('preserva o envio inicial após reabertura e gravações concorrentes', async () => {

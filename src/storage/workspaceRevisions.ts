@@ -1,5 +1,6 @@
 import type { EstudoRotativoDatabase } from './database';
 import type { CompletedImport } from './initialImport';
+import type { StudySession } from '../domain/models';
 
 const recordKinds = ['disciplines', 'lists', 'listItems', 'sessions'] as const;
 type RecordKind = typeof recordKinds[number];
@@ -56,7 +57,7 @@ export async function receiveWorkspaceRevisions(
   target: EstudoRotativoDatabase,
   binding: CompletedImport,
   readPage: (accountId: string, after: string) => Promise<RevisionPage>,
-): Promise<void> {
+): Promise<string> {
   const { accountId, completedAt } = binding;
   let after = binding.receivedCursor ?? '0';
 
@@ -79,7 +80,70 @@ export async function receiveWorkspaceRevisions(
       });
       return { cursor: page.cursor, done: !page.hasMore };
     });
-    if (checkpoint.done) return;
+    if (checkpoint.done) return checkpoint.cursor;
     after = checkpoint.cursor;
   }
+}
+
+function isCompletedSession(value: Record<string, unknown>): value is Record<string, unknown> & StudySession {
+  const isNullableString = (field: unknown) => field === null || typeof field === 'string';
+  const completion = value.rotationCompletion;
+  return typeof value.id === 'string' && value.status === 'concluida'
+    && (value.type === 'teorica' || value.type === 'pratica')
+    && typeof value.topic === 'string' && value.topic.trim().length > 0
+    && typeof value.startedAt === 'string' && typeof value.endedAt === 'string'
+    && Number.isFinite(Date.parse(value.startedAt)) && Number.isFinite(Date.parse(value.endedAt))
+    && Date.parse(value.startedAt) <= Date.parse(value.endedAt)
+    && Number.isInteger(value.startOffset) && Number.isInteger(value.endOffset)
+    && Number.isSafeInteger(value.registeredAt) && typeof value.notes === 'string' && value.notes.length <= 500
+    && isNullableString(value.listId) && isNullableString(value.disciplineId) && isNullableString(value.freeDiscipline)
+    && (value.deletedListColor === undefined
+      || (typeof value.deletedListColor === 'string' && /^#[0-9a-f]{6}$/i.test(value.deletedListColor)))
+    && (completion === undefined || (isObject(completion) && typeof completion.itemId === 'string'
+      && typeof completion.generation === 'string' && typeof completion.step === 'number'
+      && Number.isSafeInteger(completion.step) && completion.step >= 0));
+}
+
+export async function integrateNewSessions(
+  target: EstudoRotativoDatabase,
+  binding: CompletedImport,
+  through: string,
+): Promise<void> {
+  await target.transaction('rw', [
+    target.initialImports, target.receivedRevisions, target.sessions, target.disciplines,
+  ], async () => {
+    const current = await target.initialImports.get(binding.accountId);
+    if (!current || !('completedAt' in current) || current.completedAt !== binding.completedAt
+      || BigInt(through) > BigInt(current.receivedCursor ?? '0')) {
+      throw new Error('A consulta já não corresponde a este vínculo.');
+    }
+    const limit = BigInt(through);
+    if (limit <= BigInt(current.integratedSessionCursor ?? '0')) return;
+
+    const latest = new Map<string, { revision: bigint; value: Record<string, unknown> | null }>();
+    const revisions = await target.receivedRevisions.where('accountId').equals(binding.accountId).toArray();
+    for (const { revision, changes } of revisions) {
+      const position = BigInt(revision);
+      if (position > limit) continue;
+      for (const change of changes) {
+        if (change.kind !== 'sessions') continue;
+        const previous = latest.get(change.id);
+        if (!previous || position > previous.revision) {
+          latest.set(change.id, { revision: position, value: change.value });
+        }
+      }
+    }
+
+    let blockedByDiscipline = false;
+    for (const [id, { value }] of latest) {
+      if (!value || !isCompletedSession(value) || await target.sessions.get(id)) continue;
+      if (value.disciplineId !== null && !(await target.disciplines.get(value.disciplineId))) {
+        blockedByDiscipline = true;
+        continue;
+      }
+      // Import this history entry without advancing rotation again.
+      await target.sessions.add(value);
+    }
+    if (!blockedByDiscipline) await target.initialImports.put({ ...current, integratedSessionCursor: through });
+  });
 }
