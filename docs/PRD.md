@@ -225,6 +225,8 @@ Iniciar com E4 e repetir as verificações em E5 antes de publicar cada entrega.
 
 **Homologação local de E4.** Asher confirmou a chegada do código por SMTP, a criação da conta em janela anônima e o acesso à mesma conta em janela normal. Também confirmou a expiração do código, o bloqueio após solicitações repetidas, a saída com preservação dos registros locais e a retomada da confirmação após recarregar a página (`41cd2a7`). Confirmou ainda a edição de nomes de disciplinas (`3578d1a`). A ativação pública de contas segue condicionada à resolução de PT-002.
 
+**Validação local do primeiro incremento de E5 (06/12/2026).** Asher confirmou no Perfil a conclusão da importação inicial e da consulta de revisões, com as revisões recebidas salvas no aparelho. A CLI confirmou as migrações `20261206000100` e `20261206000200` aplicadas no Supabase local. A evidência cobre o recebimento, e a aplicação das revisões aos registros locais segue em desenvolvimento.
+
 **Aprovação do primeiro incremento de E5 na revisão 0.22.** Asher aprovou em 06/12/2026, na conversa do projeto, a importação inicial transacional, o tratamento de reenvios e a aplicação da lista ativa da conta conforme o BRD 0.19. As decisões restantes de E5 seguem registradas em PT-007.
 
 **Aprovação da revisão 0.21.** Após a revisão final, Asher confirmou os vínculos de lista e disciplina no estudo antecipado. RF-002 cobre a preservação da vez pendente, e RF-003 cobre a sugestão de tipo a partir do histórico da disciplina. As verificações de execução e lançamento continuam previstas no WPRD.
