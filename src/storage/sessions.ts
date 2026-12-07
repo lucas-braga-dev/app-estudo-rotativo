@@ -88,7 +88,9 @@ export async function completeSession(
 ) {
   validateNotes(notes);
   if (type !== 'teorica' && type !== 'pratica') throw new Error('Escolha o tipo de sessão.');
-  await target.transaction('rw', [target.sessions, target.studyLists, target.listItems, target.preferences], async () => {
+  await target.transaction('rw', [
+    target.sessions, target.studyLists, target.listItems, target.preferences, target.initialImports, target.sessionOutbox,
+  ], async () => {
     const session = await target.sessions.get(id);
     if (!session) throw new Error('Sessão indisponível.');
     if (session.status === 'concluida') return;
@@ -101,10 +103,14 @@ export async function completeSession(
       : undefined;
     const rotation = list && rotationCompletion ? rotationAfterCompletion(list, items, rotationCompletion) : undefined;
 
-    await target.sessions.update(id, {
-      ...interval, status: 'concluida', type, notes,
+    const completed: StudySession = {
+      ...session, ...interval, status: 'concluida', type, notes,
       ...(rotationCompletion && { rotationCompletion }),
-    });
+    };
+    await target.sessions.put(completed);
+    // A confirmed initial import has already captured its data, even if its response is pending.
+    const binding = await target.initialImports.toCollection().first();
+    if (binding) await target.sessionOutbox.add({ sessionId: id, accountId: binding.accountId, session: completed });
     if (list && rotation) await target.studyLists.update(list.id, rotation);
     const deferred = await target.preferences.get(DEFERRED_ACTIVE_LIST);
     if (deferred) {

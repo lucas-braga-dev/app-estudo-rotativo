@@ -2,6 +2,7 @@ import { AuthClient, type AuthError } from '@supabase/auth-js';
 import { accountConfig } from './config';
 import type { InitialImport, ImportSnapshot } from '../storage/initialImport';
 import { parseRevisionPage } from '../storage/workspaceRevisions';
+import type { QueuedSession, SessionUploadResult } from '../storage/sessionOutbox';
 
 const config = accountConfig(import.meta.env);
 
@@ -60,6 +61,12 @@ export async function sendInitialImport(operation: InitialImport): Promise<Impor
 
 export async function readWorkspaceRevisions(accountId: string, after: string) {
   return parseRevisionPage(await accountRpc(accountId, 'read_workspace_changes', { p_after: after }), after);
+}
+
+export async function sendCompletedSession(operation: QueuedSession): Promise<SessionUploadResult> {
+  const result = await accountRpc(operation.accountId, 'append_completed_session', { p_session: operation.session });
+  if (result === 'accepted' || result === 'dependency_missing' || result === 'conflict') return result;
+  throw new Error('Resposta de envio de sessão inválida.');
 }
 
 export async function requestAccountCode(email: string) {

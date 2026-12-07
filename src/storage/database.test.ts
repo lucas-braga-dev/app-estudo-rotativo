@@ -10,6 +10,7 @@ import {
 import { applyInitialImport, prepareInitialImport } from './initialImport';
 import { clearWorkspace, createDiscipline, createList, deleteList, loadWorkspace } from './workspace';
 import { completeSession } from './sessions';
+import { sendQueuedSessions } from './sessionOutbox';
 import { integrateNewRecords, parseRevisionPage, receiveWorkspaceRevisions } from './workspaceRevisions';
 
 const databaseNames = new Set<string>();
@@ -44,7 +45,7 @@ describe('armazenamento local', () => {
 
     expect(restored).toEqual([saved]);
     expect(restored[0].id).toBe(saved.id);
-    expect(secondConnection.verno).toBe(5);
+    expect(secondConnection.verno).toBe(6);
     secondConnection.close();
   });
 
@@ -60,11 +61,42 @@ describe('armazenamento local', () => {
     const migrated = new EstudoRotativoDatabase(name);
     await migrated.open();
 
-    expect(migrated.verno).toBe(5);
+    expect(migrated.verno).toBe(6);
     expect(await migrated.sessions.get(saved.id)).toEqual(saved);
     expect(await migrated.listItems.get(listItem.id)).toEqual({ ...listItem, originalPosition: 2 });
     expect(await migrated.preferences.count()).toBe(0);
     migrated.close();
+  });
+
+  it('reenvia exatamente a mesma sessão após uma resposta perdida e preserva as pendências', async () => {
+    const name = testName('envio-de-sessao');
+    const target = new EstudoRotativoDatabase(name);
+    const binding = { accountId: 'conta-a', completedAt: 1 };
+    await target.initialImports.add(binding);
+    const draft = { ...buildSmokeSession(), status: 'aberta' as const };
+    await target.sessions.add(draft);
+    await completeSession(target, draft.id, 'teorica', 'Notas salvas', null, null);
+    await completeSession(target, draft.id, 'teorica', 'Tentativa repetida', null, null);
+    const queued = await target.sessionOutbox.get(draft.id);
+    expect(queued).toMatchObject({ accountId: binding.accountId, session: { id: draft.id, notes: 'Notas salvas' } });
+    await expect(sendQueuedSessions(target, binding, async () => {
+      throw new Error('Resposta perdida');
+    })).rejects.toThrow('Resposta perdida');
+    target.close();
+
+    const reopened = new EstudoRotativoDatabase(name);
+    await sendQueuedSessions(reopened, binding, async (operation) => {
+      expect(operation).toEqual(queued);
+      return 'dependency_missing';
+    });
+    expect(await reopened.sessionOutbox.count()).toBe(1);
+    await sendQueuedSessions(reopened, binding, async (operation) => {
+      expect(operation).toEqual(queued);
+      return 'accepted';
+    });
+    expect(await reopened.sessionOutbox.count()).toBe(0);
+    expect(await reopened.sessions.get(draft.id)).toMatchObject({ notes: 'Notas salvas' });
+    reopened.close();
   });
 
   it('retoma a leitura de revisões após falha sem alterar o espaço de estudo', async () => {

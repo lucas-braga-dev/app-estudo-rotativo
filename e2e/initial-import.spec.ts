@@ -7,6 +7,7 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
   const email = 'estudante@example.test';
   const requests: Array<{ p_operation_id: string; p_payload: ImportSnapshot }> = [];
   const readCursors: string[] = [];
+  const sentSessions: unknown[] = [];
 
   await page.exposeFunction('mockSupabase', (pathname: string, input: string) => {
     if (pathname === '/auth/v1/otp') return { json: {} };
@@ -16,10 +17,15 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
         expires_in: 3600, user: { id: ownerId, email },
       } };
     }
+    if (pathname === '/rest/v1/rpc/append_completed_session') {
+      sentSessions.push(JSON.parse(input).p_session);
+      return sentSessions.length === 1 ? { status: 503, json: {} } : { json: 'accepted' };
+    }
     if (pathname === '/rest/v1/rpc/read_workspace_changes') {
       const { p_after: after } = JSON.parse(input) as { p_after: string };
       readCursors.push(after);
       if (readCursors.length === 2) return { status: 503, json: {} };
+      if (after === '2') return { json: { version: 1, cursor: '2', hasMore: false, revisions: [] } };
       const cursor = after === '0' ? '1' : '2';
       const id = 'a0000000-0000-4000-8000-000000000001';
       const disciplineId = 'a0000000-0000-4000-8000-000000000002';
@@ -128,4 +134,27 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
   await expect(page.getByRole('radio', { name: 'Lista do aparelho - local', exact: true })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Lista recebida', exact: true })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Lista recebida', exact: true })).toBeChecked();
+
+  await page.getByRole('button', { name: 'Início', exact: true }).click();
+  await page.getByRole('button', { name: 'Iniciar sessão', exact: true }).click();
+  const starting = page.getByRole('dialog', { name: 'Iniciar sessão' });
+  await starting.getByLabel('Tópico').fill('Nova sessão para sincronizar');
+  await starting.getByRole('button', { name: 'Iniciar estudo' }).click();
+  await page.getByRole('button', { name: 'Encerrar a sessão', exact: true }).click();
+  const ending = page.getByRole('dialog', { name: 'Encerrar sessão' });
+  await ending.getByRole('combobox', { name: 'Tipo', exact: true }).selectOption('teorica');
+  await ending.getByRole('button', { name: 'Concluir sessão', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Nova sessão para sincronizar' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Perfil' }).click();
+  const outbox = page.getByText('Sessões aguardando envio neste aparelho');
+  await expect(outbox).toBeVisible();
+  await checkRevisions.click();
+  await expect(page.getByRole('alert')).toContainText('Não foi possível concluir a consulta');
+  await expect(outbox).toBeVisible();
+  await checkRevisions.click();
+  await expect(outbox).toHaveCount(0);
+  expect(sentSessions).toHaveLength(2);
+  expect(sentSessions[1]).toEqual(sentSessions[0]);
+  expect(sentSessions[1]).toMatchObject({ topic: 'Nova sessão para sincronizar', status: 'concluida' });
 });
