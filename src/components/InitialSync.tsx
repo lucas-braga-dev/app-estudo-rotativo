@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { readWorkspaceRevisions, sendCompletedSession, sendInitialImport } from '../auth/account';
+import { readWorkspaceRevisions, sendCompletedSession, sendCreation, sendInitialImport } from '../auth/account';
 import { database } from '../storage/database';
 import { applyInitialImport, prepareInitialImport, type CompletedImport, type ImportState } from '../storage/initialImport';
 import { integrateNewRecords, receiveWorkspaceRevisions } from '../storage/workspaceRevisions';
 import { sendQueuedSessions } from '../storage/sessionOutbox';
+import { sendQueuedCreations } from '../storage/creationOutbox';
 
 export default function InitialSync({ accountId, online, busy, onBusy }: {
   accountId: string;
@@ -16,6 +17,7 @@ export default function InitialSync({ accountId, online, busy, onBusy }: {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
   const [pendingSessions, setPendingSessions] = useState(0);
+  const [pendingCreations, setPendingCreations] = useState(0);
 
   useEffect(() => {
     const subscription = liveQuery(() => database.initialImports.toCollection().first()).subscribe({
@@ -28,6 +30,13 @@ export default function InitialSync({ accountId, online, busy, onBusy }: {
     const subscription = liveQuery(() => database.sessionOutbox.where('accountId').equals(accountId).count()).subscribe({
       next: setPendingSessions,
       error: () => setError('Não foi possível consultar as sessões pendentes.'),
+    });
+    return () => subscription.unsubscribe();
+  }, [accountId]);
+  useEffect(() => {
+    const subscription = liveQuery(() => database.creationOutbox.where('accountId').equals(accountId).count()).subscribe({
+      next: setPendingCreations,
+      error: () => setError('Não foi possível consultar as listas e disciplinas pendentes.'),
     });
     return () => subscription.unsubscribe();
   }, [accountId]);
@@ -51,6 +60,7 @@ export default function InitialSync({ accountId, online, busy, onBusy }: {
     setError('');
     onBusy(true);
     try {
+      await sendQueuedCreations(database, binding, sendCreation);
       await sendQueuedSessions(database, binding, sendCompletedSession);
       const cursor = await receiveWorkspaceRevisions(database, binding, readWorkspaceRevisions);
       await integrateNewRecords(database, binding, cursor);
@@ -66,7 +76,7 @@ export default function InitialSync({ accountId, online, busy, onBusy }: {
       <h3 id="initial-sync-title">Sincronização inicial</h3>
       {error && <p role="alert" className="error">{error}</p>}
       {busy && <p role="status">{state && 'completedAt' in state
-        ? 'Enviando sessões pendentes e consultando revisões…' : 'Importação inicial em andamento…'}</p>}
+        ? 'Enviando registros pendentes e consultando revisões…' : 'Importação inicial em andamento…'}</p>}
       {state === undefined ? null : state && state.accountId !== accountId ? (
         <p>Já existe um vínculo ou envio pendente para outra conta neste aparelho.</p>
       ) : state && 'completedAt' in state ? (
@@ -76,6 +86,7 @@ export default function InitialSync({ accountId, online, busy, onBusy }: {
             Consultar revisões da conta
           </button></div>
           {pendingSessions > 0 && <p role="status">Sessões aguardando envio neste aparelho. Consulte as revisões para tentar enviá-las.</p>}
+          {pendingCreations > 0 && <p role="status">Listas ou disciplinas novas aguardam envio.</p>}
           {state.lastRevisionReadAt !== undefined && (
             <p role="status">Última consulta concluída em {new Date(state.lastRevisionReadAt).toLocaleString('pt-BR')}.</p>
           )}
@@ -88,7 +99,7 @@ export default function InitialSync({ accountId, online, busy, onBusy }: {
       ) : confirming ? (
         <>
           <p>O vínculo envia à conta suas disciplinas, listas, seleção ativa e sessões concluídas, incluindo notas e horários. Seus registros ficam preservados no aparelho.</p>
-          <p>Após o vínculo, consultar as revisões também envia as novas sessões concluídas neste aparelho.</p>
+          <p>Após o vínculo, consultar as revisões também envia listas, disciplinas e sessões concluídas novas deste aparelho.</p>
           <p>Se a conta já tiver listas, as listas deste aparelho recebem o sufixo “ - local” e a seleção ativa passa a seguir a conta.</p>
           <div className="row">
             <button className="primary" type="button" onClick={sync} disabled={busy || !online}>Confirmar vínculo e enviar</button>

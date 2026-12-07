@@ -3,6 +3,7 @@ import { accountConfig } from './config';
 import type { InitialImport, ImportSnapshot } from '../storage/initialImport';
 import { parseRevisionPage } from '../storage/workspaceRevisions';
 import type { QueuedSession, SessionUploadResult } from '../storage/sessionOutbox';
+import type { CreationPayload, CreationUploadResult } from '../storage/creationOutbox';
 
 const config = accountConfig(import.meta.env);
 
@@ -67,6 +68,12 @@ export async function sendCompletedSession(operation: QueuedSession): Promise<Se
   const result = await accountRpc(operation.accountId, 'append_completed_session', { p_session: operation.session });
   if (result === 'accepted' || result === 'dependency_missing' || result === 'conflict') return result;
   throw new Error('Resposta de envio de sessão inválida.');
+}
+
+export async function sendCreation(accountId: string, payload: CreationPayload): Promise<CreationUploadResult> {
+  const result = await accountRpc(accountId, 'append_workspace_creation', { p_creation: payload });
+  if (result === 'accepted' || result === 'dependency_missing' || result === 'conflict') return result;
+  throw new Error('Resposta de envio de registro inválida.');
 }
 
 export async function requestAccountCode(email: string) {

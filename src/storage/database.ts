@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie';
 import type { ImportState } from './initialImport';
 import type { ReceivedRevision } from './workspaceRevisions';
 import type { QueuedSession } from './sessionOutbox';
+import type { QueuedCreation } from './creationOutbox';
 import type {
   Discipline,
   ListItem,
@@ -28,6 +29,7 @@ export class EstudoRotativoDatabase extends Dexie {
   initialImports!: Table<ImportState, string>;
   receivedRevisions!: Table<ReceivedRevision, [string, string]>;
   sessionOutbox!: Table<QueuedSession, string>;
+  creationOutbox!: Table<QueuedCreation, string>;
 
   constructor(name = DATABASE_NAME) {
     super(name);
@@ -51,6 +53,9 @@ export class EstudoRotativoDatabase extends Dexie {
     });
     this.version(6).stores({
       sessionOutbox: '&sessionId, accountId',
+    });
+    this.version(7).stores({
+      creationOutbox: '&id, accountId',
     });
   }
 }

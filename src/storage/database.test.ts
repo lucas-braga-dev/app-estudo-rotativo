@@ -8,9 +8,10 @@ import {
   versionOneStores,
 } from './database';
 import { applyInitialImport, prepareInitialImport } from './initialImport';
-import { clearWorkspace, createDiscipline, createList, deleteList, loadWorkspace } from './workspace';
+import { clearWorkspace, createDiscipline, createList, deleteList, loadWorkspace, saveListConfiguration } from './workspace';
 import { completeSession } from './sessions';
 import { sendQueuedSessions } from './sessionOutbox';
+import { sendQueuedCreations, type CreationPayload } from './creationOutbox';
 import { integrateNewRecords, parseRevisionPage, receiveWorkspaceRevisions } from './workspaceRevisions';
 
 const databaseNames = new Set<string>();
@@ -45,7 +46,7 @@ describe('armazenamento local', () => {
 
     expect(restored).toEqual([saved]);
     expect(restored[0].id).toBe(saved.id);
-    expect(secondConnection.verno).toBe(6);
+    expect(secondConnection.verno).toBe(7);
     secondConnection.close();
   });
 
@@ -61,7 +62,7 @@ describe('armazenamento local', () => {
     const migrated = new EstudoRotativoDatabase(name);
     await migrated.open();
 
-    expect(migrated.verno).toBe(6);
+    expect(migrated.verno).toBe(7);
     expect(await migrated.sessions.get(saved.id)).toEqual(saved);
     expect(await migrated.listItems.get(listItem.id)).toEqual({ ...listItem, originalPosition: 2 });
     expect(await migrated.preferences.count()).toBe(0);
@@ -96,6 +97,40 @@ describe('armazenamento local', () => {
     });
     expect(await reopened.sessionOutbox.count()).toBe(0);
     expect(await reopened.sessions.get(draft.id)).toMatchObject({ notes: 'Notas salvas' });
+    reopened.close();
+  });
+
+  it('envia novas disciplinas antes da lista e repete a lista com o mesmo conteúdo', async () => {
+    const name = testName('envio-de-lista');
+    const target = new EstudoRotativoDatabase(name);
+    const binding = { accountId: 'conta-a', completedAt: 1 };
+    await target.initialImports.add(binding);
+    const list = await createList(target, 'Lista original');
+    const discarded = await createList(target, 'Lista descartada');
+    await deleteList(target, discarded.id);
+    const discipline = { id: crypto.randomUUID(), name: 'Redes', color: '#165944', category: 'exatas' as const, createdAt: 0 };
+    const item = { id: crypto.randomUUID(), listId: list.id, disciplineId: discipline.id, position: 0, originalPosition: 0 };
+    await saveListConfiguration(target, list.id, 'Lista pronta', list.color, [item], [discipline], item.id);
+
+    const sent: CreationPayload[] = [];
+    await expect(sendQueuedCreations(target, binding, async (_account, payload) => {
+      sent.push(payload);
+      if (payload.kind === 'lists') throw new Error('Resposta perdida');
+      return 'accepted';
+    })).rejects.toThrow('Resposta perdida');
+    expect(sent.map(({ kind }) => kind)).toEqual(['disciplines', 'lists']);
+    expect(sent[1]).toMatchObject({ record: { name: 'Lista pronta', pendingItemId: item.id }, items: [item] });
+    await target.studyLists.update(list.id, { name: 'Edição posterior' });
+    target.close();
+
+    const reopened = new EstudoRotativoDatabase(name);
+    await sendQueuedCreations(reopened, binding, async (account, payload) => {
+      expect(account).toBe(binding.accountId);
+      expect(payload).toEqual(sent[1]);
+      return 'accepted';
+    });
+    expect(await reopened.creationOutbox.count()).toBe(0);
+    expect(await reopened.studyLists.get(list.id)).toMatchObject({ name: 'Edição posterior' });
     reopened.close();
   });
 

@@ -7,6 +7,7 @@ import {
   suggestCircularOrder,
 } from '../domain/rotation';
 import type { EstudoRotativoDatabase } from './database';
+import { queueCreation } from './creationOutbox';
 
 export const ACTIVE_LIST_PREFERENCE = 'activeListId';
 export const DEFERRED_ACTIVE_LIST = 'deferredAccountActiveListId';
@@ -102,11 +103,14 @@ export async function createList(
     createdAt: now,
   };
 
-  await target.transaction('rw', [target.studyLists, target.preferences, target.sessions], async () => {
+  await target.transaction('rw', [
+    target.studyLists, target.preferences, target.sessions, target.initialImports, target.creationOutbox,
+  ], async () => {
     await ensureNoOpenSession(target);
     const latest = await target.studyLists.orderBy('createdAt').last();
     list.createdAt = Math.max(now, (latest?.createdAt ?? now - 1) + 1);
     await target.studyLists.add(list);
+    await queueCreation(target, 'lists', list.id);
     if (activate) await target.preferences.put({ key: ACTIVE_LIST_PREFERENCE, value: list.id });
   });
 
@@ -122,7 +126,9 @@ export async function selectList(target: EstudoRotativoDatabase, listId: string)
 }
 
 export async function deleteList(target: EstudoRotativoDatabase, listId: string): Promise<void> {
-  await target.transaction('rw', [target.studyLists, target.listItems, target.preferences, target.sessions], async () => {
+  await target.transaction('rw', [
+    target.studyLists, target.listItems, target.preferences, target.sessions, target.creationOutbox,
+  ], async () => {
     await ensureNoOpenSession(target);
     const list = await target.studyLists.get(listId);
     if (!list) return;
@@ -130,6 +136,8 @@ export async function deleteList(target: EstudoRotativoDatabase, listId: string)
     await target.sessions.where('listId').equals(listId).modify({ deletedListColor: list.color });
     await target.listItems.where('listId').equals(listId).delete();
     await target.studyLists.delete(listId);
+    const queued = await target.creationOutbox.get(listId);
+    if (queued && !queued.payload) await target.creationOutbox.delete(listId);
     await target.preferences.put({ key: deletedListPreference(listId), value: true });
     const active = await target.preferences.get(ACTIVE_LIST_PREFERENCE);
     if (active?.value === listId) await target.preferences.delete(ACTIVE_LIST_PREFERENCE);
@@ -166,11 +174,12 @@ export async function createDiscipline(
     createdAt: now,
   };
 
-  await target.transaction('rw', [target.disciplines, target.sessions], async () => {
+  await target.transaction('rw', [target.disciplines, target.sessions, target.initialImports, target.creationOutbox], async () => {
     await ensureNoOpenSession(target);
     const latest = await target.disciplines.orderBy('createdAt').last();
     discipline.createdAt = Math.max(now, (latest?.createdAt ?? now - 1) + 1);
     await target.disciplines.add(discipline);
+    await queueCreation(target, 'disciplines', discipline.id);
   });
 
   return discipline;
@@ -231,7 +240,7 @@ export async function saveListConfiguration(
   restartRotation = false,
 ): Promise<void> {
   await target.transaction('rw', [
-    target.studyLists, target.listItems, target.disciplines, target.sessions,
+    target.studyLists, target.listItems, target.disciplines, target.sessions, target.initialImports, target.creationOutbox,
   ], async () => {
     await ensureNoOpenSession(target);
     const list = await target.studyLists.get(listId);
@@ -260,6 +269,7 @@ export async function saveListConfiguration(
         await target.disciplines.add({
           ...discipline, ...changes, name: changes.name ?? requiredName(discipline.name, 'da disciplina'), createdAt,
         });
+        await queueCreation(target, 'disciplines', discipline.id);
         createdAt += 1;
       }
     }
@@ -415,7 +425,7 @@ export async function advanceListRotation(
 export async function clearWorkspace(target: EstudoRotativoDatabase): Promise<void> {
   await target.transaction('rw', [
     target.disciplines, target.studyLists, target.listItems, target.sessions, target.preferences,
-    target.initialImports, target.receivedRevisions, target.sessionOutbox,
+    target.initialImports, target.receivedRevisions, target.sessionOutbox, target.creationOutbox,
   ], async () => {
     await Promise.all([
       target.disciplines.clear(),
@@ -426,6 +436,7 @@ export async function clearWorkspace(target: EstudoRotativoDatabase): Promise<vo
       target.initialImports.clear(),
       target.receivedRevisions.clear(),
       target.sessionOutbox.clear(),
+      target.creationOutbox.clear(),
     ]);
   });
 }

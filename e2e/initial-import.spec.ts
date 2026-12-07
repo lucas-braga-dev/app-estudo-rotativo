@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { ImportSnapshot } from '../src/storage/initialImport';
-import { addDiscipline, finishTutorial, setupList } from './list-flow';
+import { addDiscipline, createList, finishTutorial, setupList } from './list-flow';
 
 test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', async ({ page }) => {
   const ownerId = crypto.randomUUID();
@@ -8,6 +8,7 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
   const requests: Array<{ p_operation_id: string; p_payload: ImportSnapshot }> = [];
   const readCursors: string[] = [];
   const sentSessions: unknown[] = [];
+  const outgoingOrder: string[] = [];
 
   await page.exposeFunction('mockSupabase', (pathname: string, input: string) => {
     if (pathname === '/auth/v1/otp') return { json: {} };
@@ -17,7 +18,12 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
         expires_in: 3600, user: { id: ownerId, email },
       } };
     }
+    if (pathname === '/rest/v1/rpc/append_workspace_creation') {
+      outgoingOrder.push(JSON.parse(input).p_creation.record.name);
+      return { json: 'accepted' };
+    }
     if (pathname === '/rest/v1/rpc/append_completed_session') {
+      outgoingOrder.push('sessão');
       sentSessions.push(JSON.parse(input).p_session);
       return sentSessions.length === 1 ? { status: 503, json: {} } : { json: 'accepted' };
     }
@@ -134,6 +140,7 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
   await expect(page.getByRole('radio', { name: 'Lista do aparelho - local', exact: true })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Lista recebida', exact: true })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Lista recebida', exact: true })).toBeChecked();
+  await createList(page, 'Lista nova para enviar');
 
   await page.getByRole('button', { name: 'Início', exact: true }).click();
   await page.getByRole('button', { name: 'Iniciar sessão', exact: true }).click();
@@ -157,4 +164,5 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
   expect(sentSessions).toHaveLength(2);
   expect(sentSessions[1]).toEqual(sentSessions[0]);
   expect(sentSessions[1]).toMatchObject({ topic: 'Nova sessão para sincronizar', status: 'concluida' });
+  expect(outgoingOrder).toEqual(['Lista nova para enviar', 'sessão', 'sessão']);
 });
