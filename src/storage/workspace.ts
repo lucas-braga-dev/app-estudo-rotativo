@@ -11,6 +11,10 @@ import type { EstudoRotativoDatabase } from './database';
 export const ACTIVE_LIST_PREFERENCE = 'activeListId';
 export const TUTORIAL_COMPLETED_PREFERENCE = 'tutorialCompleted';
 
+export function deletedListPreference(listId: string): string {
+  return `deletedList:${listId}`;
+}
+
 const colorPalette = [
   '#165944',
   '#285a8e',
@@ -120,6 +124,7 @@ export async function deleteList(target: EstudoRotativoDatabase, listId: string)
     await target.sessions.where('listId').equals(listId).modify({ deletedListColor: list.color });
     await target.listItems.where('listId').equals(listId).delete();
     await target.studyLists.delete(listId);
+    await target.preferences.put({ key: deletedListPreference(listId), value: true });
     const active = await target.preferences.get(ACTIVE_LIST_PREFERENCE);
     if (active?.value === listId) await target.preferences.delete(ACTIVE_LIST_PREFERENCE);
   });

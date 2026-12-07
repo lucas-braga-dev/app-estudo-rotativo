@@ -23,6 +23,8 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
       const cursor = after === '0' ? '1' : '2';
       const id = 'a0000000-0000-4000-8000-000000000001';
       const disciplineId = 'a0000000-0000-4000-8000-000000000002';
+      const listId = 'a0000000-0000-4000-8000-000000000003';
+      const itemId = 'a0000000-0000-4000-8000-000000000004';
       return { json: { version: 1, cursor, hasMore: cursor === '1', revisions: [{
         revision: cursor, changes: cursor === '1' ? [{ kind: 'activeListId', value: null }] : [{
           kind: 'disciplines', id: disciplineId, value: {
@@ -30,11 +32,20 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
             color: '#285a8e', createdAt: 1796558400000,
           },
         }, {
+          kind: 'lists', id: listId, value: {
+            id: listId, name: 'Lista recebida', color: '#165944',
+            createdAt: 1796558400000, pendingItemId: itemId,
+          },
+        }, {
+          kind: 'listItems', id: itemId, value: {
+            id: itemId, listId, disciplineId, position: 0, originalPosition: 0,
+          },
+        }, {
           kind: 'sessions', id, value: {
             id, status: 'concluida', topic: 'Sessão recebida da conta', type: 'teorica',
             startedAt: '2026-12-06T12:00:00.000Z', endedAt: '2026-12-06T12:30:00.000Z',
             startOffset: 180, endOffset: 180, registeredAt: 1796558400000, notes: 'Revisar',
-            listId: null, disciplineId, freeDiscipline: null,
+            listId, disciplineId, freeDiscipline: null,
           },
         }],
       }] } };
@@ -102,7 +113,7 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
   await page.getByRole('button', { name: 'Perfil' }).click();
   await checkRevisions.click();
   await expect(page.getByText('Última consulta concluída em')).toBeVisible();
-  await expect(page.getByText('Disciplinas novas ficam disponíveis neste aparelho.')).toBeVisible();
+  await expect(page.getByText('Listas, disciplinas e sessões novas ficam disponíveis', { exact: false })).toBeVisible();
   expect(readCursors).toEqual(['0', '1', '1']);
 
   await page.getByRole('button', { name: 'Início', exact: true }).click();
@@ -113,4 +124,5 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
   await details.getByRole('button', { name: 'Fechar' }).click();
   await page.getByRole('button', { name: 'Listas', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Lista do aparelho - local', exact: true })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Lista recebida', exact: true })).toBeVisible();
 });

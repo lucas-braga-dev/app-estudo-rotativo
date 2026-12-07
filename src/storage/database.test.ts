@@ -8,9 +8,9 @@ import {
   versionOneStores,
 } from './database';
 import { applyInitialImport, prepareInitialImport } from './initialImport';
-import { clearWorkspace, createDiscipline, createList, loadWorkspace } from './workspace';
+import { clearWorkspace, createDiscipline, createList, deleteList, loadWorkspace } from './workspace';
 import { completeSession } from './sessions';
-import { integrateNewHistory, parseRevisionPage, receiveWorkspaceRevisions } from './workspaceRevisions';
+import { integrateNewRecords, parseRevisionPage, receiveWorkspaceRevisions } from './workspaceRevisions';
 
 const databaseNames = new Set<string>();
 
@@ -146,8 +146,8 @@ describe('armazenamento local', () => {
         ] },
       ],
     }, after));
-    await integrateNewHistory(target, binding, through);
-    await integrateNewHistory(target, binding, through);
+    await integrateNewRecords(target, binding, through);
+    await integrateNewRecords(target, binding, through);
     expect(await target.sessions.count()).toBe(2);
     expect(await target.sessions.get(remote.id)).toEqual(remote);
     expect(await target.sessions.get(local.id)).toEqual(local);
@@ -156,6 +156,52 @@ describe('armazenamento local', () => {
     expect(await target.disciplines.get(remoteDiscipline.id)).toEqual(remoteDiscipline);
     expect(await target.studyLists.get(list.id)).toEqual(list);
     expect(await target.receivedRevisions.count()).toBe(2);
+    target.close();
+  });
+
+  it('integra uma lista completa quando seus vínculos chegam e respeita exclusões locais', async () => {
+    const target = new EstudoRotativoDatabase(testName('listas-remotas'));
+    const existing = await createList(target, 'Lista ativa local');
+    const localDiscipline = await createDiscipline(target, 'Geografia', 'humanas');
+    const deleted = await createList(target, 'Lista excluída', '#165944', 1, { activate: false });
+    await deleteList(target, deleted.id);
+
+    const listId = crypto.randomUUID();
+    const disciplineId = crypto.randomUUID();
+    const item = { id: crypto.randomUUID(), listId, disciplineId, position: 0, originalPosition: 2 };
+    const nextItem = { ...item, id: crypto.randomUUID(), disciplineId: localDiscipline.id, position: 1, originalPosition: 0 };
+    const remote = {
+      ...existing, id: listId, name: 'Lista recebida', pendingItemId: item.id,
+      rotationTurn: { generation: listId, step: 4 },
+    };
+    const binding = { accountId: 'conta-a', completedAt: 1 };
+    await target.initialImports.add(binding);
+    const first = await receiveWorkspaceRevisions(target, binding, async (_account, after) => parseRevisionPage({
+      version: 1, cursor: '1', hasMore: false, revisions: [{ revision: '1', changes: [
+        { kind: 'lists', id: existing.id, value: { ...existing, name: 'Nome remoto' } },
+        { kind: 'lists', id: deleted.id, value: deleted },
+        { kind: 'lists', id: listId, value: remote },
+        { kind: 'listItems', id: nextItem.id, value: nextItem },
+        { kind: 'listItems', id: item.id, value: item },
+      ] }],
+    }, after));
+    await integrateNewRecords(target, binding, first);
+    expect(await target.studyLists.get(listId)).toBeUndefined();
+    expect(await target.listItems.count()).toBe(0);
+
+    const second = await receiveWorkspaceRevisions(target, { ...binding, receivedCursor: first }, async (_account, after) => parseRevisionPage({
+      version: 1, cursor: '2', hasMore: false, revisions: [{ revision: '2', changes: [{
+        kind: 'disciplines', id: disciplineId,
+        value: { id: disciplineId, name: 'História', category: 'humanas', color: '#165944', createdAt: 1 },
+      }] }],
+    }, after));
+    await integrateNewRecords(target, binding, second);
+    await integrateNewRecords(target, binding, second);
+    expect(await target.studyLists.get(listId)).toEqual(remote);
+    expect(await target.listItems.orderBy('[listId+position]').toArray()).toEqual([item, nextItem]);
+    expect(await target.studyLists.get(existing.id)).toEqual(existing);
+    expect(await target.studyLists.get(deleted.id)).toBeUndefined();
+    expect((await loadWorkspace(target)).activeListId).toBe(existing.id);
     target.close();
   });
 

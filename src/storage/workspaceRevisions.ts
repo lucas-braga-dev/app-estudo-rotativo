@@ -1,6 +1,7 @@
 import type { EstudoRotativoDatabase } from './database';
 import type { CompletedImport } from './initialImport';
-import type { Discipline, StudySession } from '../domain/models';
+import type { Discipline, ListItem, RotationTurn, StudyList, StudySession } from '../domain/models';
+import { deletedListPreference } from './workspace';
 
 const recordKinds = ['disciplines', 'lists', 'listItems', 'sessions'] as const;
 type RecordKind = typeof recordKinds[number];
@@ -111,15 +112,37 @@ function isDiscipline(value: Record<string, unknown>): value is Record<string, u
     && Number.isSafeInteger(value.createdAt);
 }
 
+function isPosition(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isRotationTurn(value: unknown): value is Record<string, unknown> & RotationTurn {
+  return isObject(value) && typeof value.generation === 'string' && isPosition(value.step);
+}
+
+function isStudyList(value: Record<string, unknown>): value is Record<string, unknown> & StudyList {
+  return typeof value.id === 'string' && typeof value.name === 'string' && value.name.trim().length > 0
+    && typeof value.color === 'string' && /^#[0-9a-f]{6}$/i.test(value.color)
+    && Number.isSafeInteger(value.createdAt)
+    && (value.pendingItemId === null || typeof value.pendingItemId === 'string')
+    && (value.rotationTurn === undefined || isRotationTurn(value.rotationTurn));
+}
+
+function isListItem(value: Record<string, unknown>): value is Record<string, unknown> & ListItem {
+  return typeof value.id === 'string' && typeof value.listId === 'string'
+    && typeof value.disciplineId === 'string' && isPosition(value.position) && isPosition(value.originalPosition);
+}
+
 type RevisedRecord = { revision: bigint; value: Record<string, unknown> | null };
 
-export async function integrateNewHistory(
+export async function integrateNewRecords(
   target: EstudoRotativoDatabase,
   binding: CompletedImport,
   through: string,
 ): Promise<void> {
   await target.transaction('rw', [
     target.initialImports, target.receivedRevisions, target.sessions, target.disciplines,
+    target.studyLists, target.listItems, target.preferences,
   ], async () => {
     const current = await target.initialImports.get(binding.accountId);
     if (!current || !('completedAt' in current) || current.completedAt !== binding.completedAt
@@ -127,10 +150,12 @@ export async function integrateNewHistory(
       throw new Error('A consulta já não corresponde a este vínculo.');
     }
     const limit = BigInt(through);
-    if (limit <= BigInt(current.integratedHistoryCursor ?? '0')) return;
+    if (limit <= BigInt(current.integratedRecordsCursor ?? '0')) return;
 
     const latest = {
       disciplines: new Map<string, RevisedRecord>(),
+      lists: new Map<string, RevisedRecord>(),
+      listItems: new Map<string, RevisedRecord>(),
       sessions: new Map<string, RevisedRecord>(),
     };
     const revisions = await target.receivedRevisions.where('accountId').equals(binding.accountId).toArray();
@@ -138,7 +163,7 @@ export async function integrateNewHistory(
       const position = BigInt(revision);
       if (position > limit) continue;
       for (const change of changes) {
-        if (change.kind !== 'sessions' && change.kind !== 'disciplines') continue;
+        if (change.kind === 'activeListId') continue;
         const records = latest[change.kind];
         const previous = records.get(change.id);
         if (!previous || position > previous.revision) {
@@ -153,16 +178,45 @@ export async function integrateNewHistory(
       }
     }
 
-    let blockedByDiscipline = false;
+    const itemsByList = new Map<string, Record<string, unknown>[]>();
+    for (const { value } of latest.listItems.values()) {
+      if (!value || typeof value.listId !== 'string') continue;
+      const items = itemsByList.get(value.listId);
+      if (items) items.push(value);
+      else itemsByList.set(value.listId, [value]);
+    }
+
+    let hasBlockedRecords = false;
+    for (const [id, { value }] of latest.lists) {
+      if (!value || !isStudyList(value) || await target.studyLists.get(id)) continue;
+      if (await target.preferences.get(deletedListPreference(id))
+        || await target.sessions.where('listId').equals(id).and((session) => !!session.deletedListColor).first()) continue;
+
+      const items = itemsByList.get(id) ?? [];
+      if (!items.every(isListItem)
+        || (value.pendingItemId !== null && !items.some((item) => item.id === value.pendingItemId))) {
+        hasBlockedRecords = true;
+        continue;
+      }
+      const disciplines = await target.disciplines.bulkGet(items.map((item) => item.disciplineId));
+      const storedItems = await target.listItems.bulkGet(items.map((item) => item.id));
+      if (disciplines.some((discipline) => !discipline) || storedItems.some(Boolean)) {
+        hasBlockedRecords = true;
+        continue;
+      }
+      await target.studyLists.add(value);
+      await target.listItems.bulkAdd(items);
+    }
+
     for (const [id, { value }] of latest.sessions) {
       if (!value || !isCompletedSession(value) || await target.sessions.get(id)) continue;
       if (value.disciplineId !== null && !(await target.disciplines.get(value.disciplineId))) {
-        blockedByDiscipline = true;
+        hasBlockedRecords = true;
         continue;
       }
       // Import this history entry without advancing rotation again.
       await target.sessions.add(value);
     }
-    if (!blockedByDiscipline) await target.initialImports.put({ ...current, integratedHistoryCursor: through });
+    if (!hasBlockedRecords) await target.initialImports.put({ ...current, integratedRecordsCursor: through });
   });
 }
