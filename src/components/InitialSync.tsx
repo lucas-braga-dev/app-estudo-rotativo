@@ -3,7 +3,7 @@ import { liveQuery } from 'dexie';
 import { readWorkspaceRevisions, sendInitialImport } from '../auth/account';
 import { database } from '../storage/database';
 import { applyInitialImport, prepareInitialImport, type CompletedImport, type ImportState } from '../storage/initialImport';
-import { integrateNewSessions, receiveWorkspaceRevisions } from '../storage/workspaceRevisions';
+import { integrateNewHistory, receiveWorkspaceRevisions } from '../storage/workspaceRevisions';
 
 export default function InitialSync({ accountId, online, busy, onBusy }: {
   accountId: string;
@@ -43,7 +43,7 @@ export default function InitialSync({ accountId, online, busy, onBusy }: {
     onBusy(true);
     try {
       const cursor = await receiveWorkspaceRevisions(database, binding, readWorkspaceRevisions);
-      await integrateNewSessions(database, binding, cursor);
+      await integrateNewHistory(database, binding, cursor);
     } catch {
       setError('Não foi possível concluir a consulta. Tente novamente para retomar de onde parou.');
     } finally {
@@ -69,7 +69,7 @@ export default function InitialSync({ accountId, online, busy, onBusy }: {
             <p role="status">Última consulta concluída em {new Date(state.lastRevisionReadAt).toLocaleString('pt-BR')}.</p>
           )}
           {state.receivedCursor && state.receivedCursor !== '0' && (
-            <p>As sessões novas com disciplina disponível entram no Histórico. As demais alterações recebidas ficam salvas para integração.</p>
+            <p>Disciplinas novas ficam disponíveis neste aparelho. Sessões novas com os vínculos disponíveis aparecem no Histórico.</p>
           )}
         </>
       ) : state ? (

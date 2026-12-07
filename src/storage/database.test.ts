@@ -8,9 +8,9 @@ import {
   versionOneStores,
 } from './database';
 import { applyInitialImport, prepareInitialImport } from './initialImport';
-import { clearWorkspace, createList, loadWorkspace } from './workspace';
+import { clearWorkspace, createDiscipline, createList, loadWorkspace } from './workspace';
 import { completeSession } from './sessions';
-import { integrateNewSessions, parseRevisionPage, receiveWorkspaceRevisions } from './workspaceRevisions';
+import { integrateNewHistory, parseRevisionPage, receiveWorkspaceRevisions } from './workspaceRevisions';
 
 const databaseNames = new Set<string>();
 
@@ -113,13 +113,17 @@ describe('armazenamento local', () => {
     expect(() => parseRevisionPage({ version: 1, cursor: '0', hasMore: true, revisions: [] }, '0')).toThrow();
   });
 
-  it('integra sessões inéditas sem alterar registros locais, restaurar excluídos ou avançar a rotação', async () => {
+  it('integra disciplinas e sessões por ID, preservando registros locais e a rotação', async () => {
     const target = new EstudoRotativoDatabase(testName('integracao'));
     const list = await createList(target, 'Lista local');
     const local = await createSmokeSession(target);
+    const localDiscipline = await createDiscipline(target, 'História', 'humanas');
+    const remoteDiscipline = { ...localDiscipline, id: crypto.randomUUID(), color: '#285a8e' };
+    const removedDiscipline = { ...localDiscipline, id: crypto.randomUUID() };
     const remote = {
       ...buildSmokeSession(),
       listId: list.id,
+      disciplineId: remoteDiscipline.id,
       rotationCompletion: { generation: list.id, step: 0, itemId: 'item' },
     };
     const removed = buildSmokeSession();
@@ -129,18 +133,27 @@ describe('armazenamento local', () => {
     const through = await receiveWorkspaceRevisions(target, binding, async (_account, after) => parseRevisionPage({
       version: 1, cursor: '2', hasMore: false, revisions: [
         { revision: '1', changes: [
+          { kind: 'disciplines', id: localDiscipline.id, value: { ...localDiscipline, name: 'Nome remoto' } },
+          { kind: 'disciplines', id: remoteDiscipline.id, value: remoteDiscipline },
+          { kind: 'disciplines', id: removedDiscipline.id, value: removedDiscipline },
           { kind: 'sessions', id: local.id, value: { ...local, notes: 'Notas remotas' } },
           { kind: 'sessions', id: remote.id, value: remote },
           { kind: 'sessions', id: removed.id, value: removed },
         ] },
-        { revision: '2', changes: [{ kind: 'sessions', id: removed.id, value: null }] },
+        { revision: '2', changes: [
+          { kind: 'sessions', id: removed.id, value: null },
+          { kind: 'disciplines', id: removedDiscipline.id, value: null },
+        ] },
       ],
     }, after));
-    await integrateNewSessions(target, binding, through);
-    await integrateNewSessions(target, binding, through);
+    await integrateNewHistory(target, binding, through);
+    await integrateNewHistory(target, binding, through);
     expect(await target.sessions.count()).toBe(2);
     expect(await target.sessions.get(remote.id)).toEqual(remote);
     expect(await target.sessions.get(local.id)).toEqual(local);
+    expect(await target.disciplines.count()).toBe(2);
+    expect(await target.disciplines.get(localDiscipline.id)).toEqual(localDiscipline);
+    expect(await target.disciplines.get(remoteDiscipline.id)).toEqual(remoteDiscipline);
     expect(await target.studyLists.get(list.id)).toEqual(list);
     expect(await target.receivedRevisions.count()).toBe(2);
     target.close();

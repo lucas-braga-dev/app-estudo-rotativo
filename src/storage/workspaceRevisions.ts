@@ -1,6 +1,6 @@
 import type { EstudoRotativoDatabase } from './database';
 import type { CompletedImport } from './initialImport';
-import type { StudySession } from '../domain/models';
+import type { Discipline, StudySession } from '../domain/models';
 
 const recordKinds = ['disciplines', 'lists', 'listItems', 'sessions'] as const;
 type RecordKind = typeof recordKinds[number];
@@ -104,7 +104,16 @@ function isCompletedSession(value: Record<string, unknown>): value is Record<str
       && Number.isSafeInteger(completion.step) && completion.step >= 0));
 }
 
-export async function integrateNewSessions(
+function isDiscipline(value: Record<string, unknown>): value is Record<string, unknown> & Discipline {
+  return typeof value.id === 'string' && typeof value.name === 'string' && value.name.trim().length > 0
+    && (value.category === 'humanas' || value.category === 'exatas')
+    && typeof value.color === 'string' && /^#[0-9a-f]{6}$/i.test(value.color)
+    && Number.isSafeInteger(value.createdAt);
+}
+
+type RevisedRecord = { revision: bigint; value: Record<string, unknown> | null };
+
+export async function integrateNewHistory(
   target: EstudoRotativoDatabase,
   binding: CompletedImport,
   through: string,
@@ -118,24 +127,34 @@ export async function integrateNewSessions(
       throw new Error('A consulta já não corresponde a este vínculo.');
     }
     const limit = BigInt(through);
-    if (limit <= BigInt(current.integratedSessionCursor ?? '0')) return;
+    if (limit <= BigInt(current.integratedHistoryCursor ?? '0')) return;
 
-    const latest = new Map<string, { revision: bigint; value: Record<string, unknown> | null }>();
+    const latest = {
+      disciplines: new Map<string, RevisedRecord>(),
+      sessions: new Map<string, RevisedRecord>(),
+    };
     const revisions = await target.receivedRevisions.where('accountId').equals(binding.accountId).toArray();
     for (const { revision, changes } of revisions) {
       const position = BigInt(revision);
       if (position > limit) continue;
       for (const change of changes) {
-        if (change.kind !== 'sessions') continue;
-        const previous = latest.get(change.id);
+        if (change.kind !== 'sessions' && change.kind !== 'disciplines') continue;
+        const records = latest[change.kind];
+        const previous = records.get(change.id);
         if (!previous || position > previous.revision) {
-          latest.set(change.id, { revision: position, value: change.value });
+          records.set(change.id, { revision: position, value: change.value });
         }
       }
     }
 
+    for (const [id, { value }] of latest.disciplines) {
+      if (value && isDiscipline(value) && !(await target.disciplines.get(id))) {
+        await target.disciplines.add(value);
+      }
+    }
+
     let blockedByDiscipline = false;
-    for (const [id, { value }] of latest) {
+    for (const [id, { value }] of latest.sessions) {
       if (!value || !isCompletedSession(value) || await target.sessions.get(id)) continue;
       if (value.disciplineId !== null && !(await target.disciplines.get(value.disciplineId))) {
         blockedByDiscipline = true;
@@ -144,6 +163,6 @@ export async function integrateNewSessions(
       // Import this history entry without advancing rotation again.
       await target.sessions.add(value);
     }
-    if (!blockedByDiscipline) await target.initialImports.put({ ...current, integratedSessionCursor: through });
+    if (!blockedByDiscipline) await target.initialImports.put({ ...current, integratedHistoryCursor: through });
   });
 }

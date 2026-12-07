@@ -23,7 +23,7 @@ export interface CompletedImport {
   accountId: string;
   completedAt: number;
   receivedCursor?: string;
-  integratedSessionCursor?: string;
+  integratedHistoryCursor?: string;
   lastRevisionReadAt?: number;
 }
 

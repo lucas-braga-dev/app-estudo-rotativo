@@ -22,13 +22,19 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
       if (readCursors.length === 2) return { status: 503, json: {} };
       const cursor = after === '0' ? '1' : '2';
       const id = 'a0000000-0000-4000-8000-000000000001';
+      const disciplineId = 'a0000000-0000-4000-8000-000000000002';
       return { json: { version: 1, cursor, hasMore: cursor === '1', revisions: [{
         revision: cursor, changes: cursor === '1' ? [{ kind: 'activeListId', value: null }] : [{
+          kind: 'disciplines', id: disciplineId, value: {
+            id: disciplineId, name: 'Geografia da conta', category: 'humanas',
+            color: '#285a8e', createdAt: 1796558400000,
+          },
+        }, {
           kind: 'sessions', id, value: {
             id, status: 'concluida', topic: 'Sessão recebida da conta', type: 'teorica',
             startedAt: '2026-12-06T12:00:00.000Z', endedAt: '2026-12-06T12:30:00.000Z',
             startOffset: 180, endOffset: 180, registeredAt: 1796558400000, notes: 'Revisar',
-            listId: null, disciplineId: null, freeDiscipline: null,
+            listId: null, disciplineId, freeDiscipline: null,
           },
         }],
       }] } };
@@ -96,12 +102,15 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
   await page.getByRole('button', { name: 'Perfil' }).click();
   await checkRevisions.click();
   await expect(page.getByText('Última consulta concluída em')).toBeVisible();
-  await expect(page.getByText('As sessões novas com disciplina disponível entram no Histórico.')).toBeVisible();
+  await expect(page.getByText('Disciplinas novas ficam disponíveis neste aparelho.')).toBeVisible();
   expect(readCursors).toEqual(['0', '1', '1']);
 
   await page.getByRole('button', { name: 'Início', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Lista Lista da conta' })).toBeVisible();
-  await expect(page.getByText('Sessão recebida da conta')).toBeVisible();
+  await page.getByRole('button', { name: 'Sessão recebida da conta' }).click();
+  const details = page.getByRole('dialog');
+  await expect(details.getByText('Geografia da conta', { exact: true })).toBeVisible();
+  await details.getByRole('button', { name: 'Fechar' }).click();
   await page.getByRole('button', { name: 'Listas', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Lista do aparelho - local', exact: true })).toBeVisible();
 });
