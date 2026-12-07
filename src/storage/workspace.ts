@@ -9,10 +9,16 @@ import {
 import type { EstudoRotativoDatabase } from './database';
 
 export const ACTIVE_LIST_PREFERENCE = 'activeListId';
+export const DEFERRED_ACTIVE_LIST = 'deferredAccountActiveListId';
 export const TUTORIAL_COMPLETED_PREFERENCE = 'tutorialCompleted';
 
 export function deletedListPreference(listId: string): string {
   return `deletedList:${listId}`;
+}
+
+export async function setAccountActiveList(target: EstudoRotativoDatabase, listId: string | null): Promise<void> {
+  const open = await target.sessions.where('status').equals('aberta').first();
+  await target.preferences.put({ key: open ? DEFERRED_ACTIVE_LIST : ACTIVE_LIST_PREFERENCE, value: listId });
 }
 
 const colorPalette = [

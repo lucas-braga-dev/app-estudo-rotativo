@@ -1,7 +1,7 @@
 import type { EstudoRotativoDatabase } from './database';
 import type { CompletedImport } from './initialImport';
 import type { Discipline, ListItem, RotationTurn, StudyList, StudySession } from '../domain/models';
-import { deletedListPreference } from './workspace';
+import { deletedListPreference, setAccountActiveList } from './workspace';
 
 const recordKinds = ['disciplines', 'lists', 'listItems', 'sessions'] as const;
 type RecordKind = typeof recordKinds[number];
@@ -150,7 +150,7 @@ export async function integrateNewRecords(
       throw new Error('A consulta já não corresponde a este vínculo.');
     }
     const limit = BigInt(through);
-    if (limit <= BigInt(current.integratedRecordsCursor ?? '0')) return;
+    if (limit <= BigInt(current.integratedWorkspaceCursor ?? '0')) return;
 
     const latest = {
       disciplines: new Map<string, RevisedRecord>(),
@@ -158,12 +158,19 @@ export async function integrateNewRecords(
       listItems: new Map<string, RevisedRecord>(),
       sessions: new Map<string, RevisedRecord>(),
     };
+    const appliedSelection = BigInt(current.appliedActiveListRevision ?? '0');
+    let selection: { revision: bigint; value: string | null } | undefined;
     const revisions = await target.receivedRevisions.where('accountId').equals(binding.accountId).toArray();
     for (const { revision, changes } of revisions) {
       const position = BigInt(revision);
       if (position > limit) continue;
       for (const change of changes) {
-        if (change.kind === 'activeListId') continue;
+        if (change.kind === 'activeListId') {
+          if (position > (selection?.revision ?? appliedSelection)) {
+            selection = { revision: position, value: change.value };
+          }
+          continue;
+        }
         const records = latest[change.kind];
         const previous = records.get(change.id);
         if (!previous || position > previous.revision) {
@@ -217,6 +224,15 @@ export async function integrateNewRecords(
       // Import this history entry without advancing rotation again.
       await target.sessions.add(value);
     }
-    if (!hasBlockedRecords) await target.initialImports.put({ ...current, integratedRecordsCursor: through });
+    if (selection) {
+      if (selection.value === null || await target.studyLists.get(selection.value)) {
+        await setAccountActiveList(target, selection.value);
+        current.appliedActiveListRevision = selection.revision.toString();
+      } else {
+        hasBlockedRecords = true;
+      }
+    }
+    if (!hasBlockedRecords) current.integratedWorkspaceCursor = through;
+    await target.initialImports.put(current);
   });
 }

@@ -2,8 +2,9 @@ import type { SessionType, StudySession } from '../domain/models';
 import { currentRotationTurn, pendingListItem, rotationAfterCompletion } from '../domain/rotation';
 import { parseLocalDateTime } from '../domain/sessions';
 import type { EstudoRotativoDatabase } from './database';
-import { DEFERRED_ACTIVE_LIST } from './initialImport';
-import { ACTIVE_LIST_PREFERENCE, TUTORIAL_COMPLETED_PREFERENCE, ensureNoOpenSession } from './workspace';
+import {
+  ACTIVE_LIST_PREFERENCE, DEFERRED_ACTIVE_LIST, TUTORIAL_COMPLETED_PREFERENCE, ensureNoOpenSession,
+} from './workspace';
 
 export async function startSession(
   target: EstudoRotativoDatabase,

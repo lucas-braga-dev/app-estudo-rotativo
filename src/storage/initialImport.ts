@@ -1,8 +1,6 @@
 import type { Discipline, ListItem, StudyList, StudySession } from '../domain/models';
 import type { EstudoRotativoDatabase } from './database';
-import { ACTIVE_LIST_PREFERENCE, loadWorkspace } from './workspace';
-
-export const DEFERRED_ACTIVE_LIST = 'deferredAccountActiveListId';
+import { loadWorkspace, setAccountActiveList } from './workspace';
 
 export interface ImportSnapshot {
   version: 1;
@@ -23,7 +21,8 @@ export interface CompletedImport {
   accountId: string;
   completedAt: number;
   receivedCursor?: string;
-  integratedRecordsCursor?: string;
+  integratedWorkspaceCursor?: string;
+  appliedActiveListRevision?: string;
   lastRevisionReadAt?: number;
 }
 
@@ -98,11 +97,7 @@ export async function applyInitialImport(
 
     const activeId = snapshot.activeListId && await target.studyLists.get(snapshot.activeListId)
       ? snapshot.activeListId : null;
-    const open = await target.sessions.where('status').equals('aberta').first();
-    await target.preferences.put({
-      key: open ? DEFERRED_ACTIVE_LIST : ACTIVE_LIST_PREFERENCE,
-      value: activeId,
-    });
+    await setAccountActiveList(target, activeId);
     await target.initialImports.put({ accountId: operation.accountId, completedAt: Date.now() });
   });
 }

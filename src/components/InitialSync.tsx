@@ -69,7 +69,7 @@ export default function InitialSync({ accountId, online, busy, onBusy }: {
             <p role="status">Última consulta concluída em {new Date(state.lastRevisionReadAt).toLocaleString('pt-BR')}.</p>
           )}
           {state.receivedCursor && state.receivedCursor !== '0' && (
-            <p>Listas, disciplinas e sessões novas ficam disponíveis neste aparelho quando seus vínculos podem ser preservados.</p>
+            <p>Listas, disciplinas e sessões novas ficam disponíveis neste aparelho quando seus vínculos podem ser preservados. Mudanças na lista ativa da conta são aplicadas após concluir qualquer sessão em andamento.</p>
           )}
         </>
       ) : state ? (

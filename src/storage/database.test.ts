@@ -183,11 +183,13 @@ describe('armazenamento local', () => {
         { kind: 'lists', id: listId, value: remote },
         { kind: 'listItems', id: nextItem.id, value: nextItem },
         { kind: 'listItems', id: item.id, value: item },
+        { kind: 'activeListId', value: listId },
       ] }],
     }, after));
     await integrateNewRecords(target, binding, first);
     expect(await target.studyLists.get(listId)).toBeUndefined();
     expect(await target.listItems.count()).toBe(0);
+    expect((await loadWorkspace(target)).activeListId).toBe(existing.id);
 
     const second = await receiveWorkspaceRevisions(target, { ...binding, receivedCursor: first }, async (_account, after) => parseRevisionPage({
       version: 1, cursor: '2', hasMore: false, revisions: [{ revision: '2', changes: [{
@@ -201,8 +203,41 @@ describe('armazenamento local', () => {
     expect(await target.listItems.orderBy('[listId+position]').toArray()).toEqual([item, nextItem]);
     expect(await target.studyLists.get(existing.id)).toEqual(existing);
     expect(await target.studyLists.get(deleted.id)).toBeUndefined();
-    expect((await loadWorkspace(target)).activeListId).toBe(existing.id);
+    expect((await loadWorkspace(target)).activeListId).toBe(listId);
     target.close();
+  });
+
+  it('mantém a sessão aberta e aplica a seleção mais recente ao concluí-la após reabrir', async () => {
+    const name = testName('selecao-da-conta');
+    const target = new EstudoRotativoDatabase(name);
+    const local = await createList(target, 'Lista local');
+    const remote = await createList(target, 'Lista da conta', '#165944', 1, { activate: false });
+    const draft = { ...buildSmokeSession(), status: 'aberta' as const };
+    await target.sessions.add(draft);
+    const binding = { accountId: 'conta-a', completedAt: 1 };
+    await target.initialImports.add(binding);
+
+    const through = await receiveWorkspaceRevisions(target, binding, async (_account, after) => parseRevisionPage({
+      version: 1, cursor: '2', hasMore: false, revisions: [
+        { revision: '1', changes: [{ kind: 'activeListId', value: null }] },
+        { revision: '2', changes: [{ kind: 'activeListId', value: remote.id }] },
+      ],
+    }, after));
+    await integrateNewRecords(target, binding, through);
+    await integrateNewRecords(target, binding, '1');
+    expect((await loadWorkspace(target)).activeListId).toBe(local.id);
+    target.close();
+
+    const reopened = new EstudoRotativoDatabase(name);
+    await completeSession(reopened, draft.id, 'teorica', '', null, null);
+    expect((await loadWorkspace(reopened)).activeListId).toBe(remote.id);
+    const next = await receiveWorkspaceRevisions(reopened, { ...binding, receivedCursor: through }, async (_account, after) =>
+      parseRevisionPage({ version: 1, cursor: '3', hasMore: false, revisions: [
+        { revision: '3', changes: [{ kind: 'activeListId', value: null }] },
+      ] }, after));
+    await integrateNewRecords(reopened, binding, next);
+    expect((await loadWorkspace(reopened)).activeListId).toBeNull();
+    reopened.close();
   });
 
   it('preserva o envio inicial após reabertura e gravações concorrentes', async () => {

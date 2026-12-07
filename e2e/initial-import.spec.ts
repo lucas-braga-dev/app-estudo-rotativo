@@ -41,6 +41,8 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
             id: itemId, listId, disciplineId, position: 0, originalPosition: 0,
           },
         }, {
+          kind: 'activeListId', value: listId,
+        }, {
           kind: 'sessions', id, value: {
             id, status: 'concluida', topic: 'Sessão recebida da conta', type: 'teorica',
             startedAt: '2026-12-06T12:00:00.000Z', endedAt: '2026-12-06T12:30:00.000Z',
@@ -117,7 +119,7 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
   expect(readCursors).toEqual(['0', '1', '1']);
 
   await page.getByRole('button', { name: 'Início', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Lista Lista da conta' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Lista Lista recebida' })).toBeVisible();
   await page.getByRole('button', { name: 'Sessão recebida da conta' }).click();
   const details = page.getByRole('dialog');
   await expect(details.getByText('Geografia da conta', { exact: true })).toBeVisible();
@@ -125,4 +127,5 @@ test('pede confirmação e retoma o primeiro envio depois de reabrir o Perfil', 
   await page.getByRole('button', { name: 'Listas', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Lista do aparelho - local', exact: true })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Lista recebida', exact: true })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Lista recebida', exact: true })).toBeChecked();
 });
