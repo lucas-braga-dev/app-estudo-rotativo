@@ -54,8 +54,7 @@ function validColor(color: string): string {
 }
 
 export function randomColor(): string {
-  const [value] = crypto.getRandomValues(new Uint32Array(1));
-  return colorPalette[value % colorPalette.length];
+  return colorPalette[Math.floor(Math.random() * colorPalette.length)];
 }
 
 export async function loadWorkspace(target: EstudoRotativoDatabase): Promise<Workspace> {
