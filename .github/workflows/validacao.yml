@@ -58,7 +58,7 @@ jobs:
           retention-days: 7
 
   banco:
-    name: Migrações e pgTAP
+    name: Migrações e testes SQL
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -72,7 +72,16 @@ jobs:
           package-manager-cache: false
       - run: npm ci --no-audit
       - run: npx supabase db start
-      - run: npx supabase test db
+      - name: Executar os testes SQL no banco isolado
+        shell: bash
+        run: |
+          shopt -s failglob
+          for test_file in supabase/tests/*.sql; do
+            echo "Executando $test_file"
+            docker exec -i supabase_db_app-estudo-rotativo \
+              psql --username postgres --dbname postgres --set ON_ERROR_STOP=1 \
+              < "$test_file"
+          done
 
   dependencias:
     name: Auditoria de dependências
