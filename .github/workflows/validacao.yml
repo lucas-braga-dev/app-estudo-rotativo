@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 9 * * 2'
   workflow_dispatch:
 
 permissions:
@@ -12,6 +14,7 @@ permissions:
 jobs:
   frontend:
     name: Frontend e PWA
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -38,6 +41,7 @@ jobs:
 
   banco:
     name: Migrações e pgTAP
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -52,14 +56,100 @@ jobs:
       - run: npx supabase db start
       - run: npx supabase test db
 
+  dependencias:
+    name: Auditoria de dependências
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm audit --audit-level=high
+
+  revisao-dependencias:
+    name: Revisão de dependências do PR
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  segredos:
+    name: Varredura de segredos
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verificar histórico com Gitleaks
+        shell: bash
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz \
+            --output "$archive"
+          echo "79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact=100 --log-opts=HEAD .
+
+  analise-estatica:
+    name: Análise estática de segurança
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          output: codeql-results
+          upload: never
+          upload-database: false
+      - name: Exigir análise sem achados
+        shell: bash
+        run: |
+          jq -es '
+            [.[].runs[]] | length > 0 and all(.[]; (.results // []) == [])
+          ' codeql-results/*.sarif
+      - name: Guardar resultados da análise
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: codeql-resultados
+          path: codeql-results/*.sarif
+          if-no-files-found: ignore
+          retention-days: 7
+
   validacao:
     name: Validação
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    if: always()
-    needs: [frontend, banco]
+    if: always() && github.event_name != 'schedule'
+    needs: [frontend, banco, dependencias, revisao-dependencias, segredos, analise-estatica]
     steps:
       - name: Exigir sucesso de todos os jobs
         env:
-          RESULTADOS: ${{ toJSON(needs.*.result) }}
-        run: jq -e 'all(.[]; . == "success")' <<< "$RESULTADOS"
+          RESULTADOS: ${{ toJSON(needs) }}
+        run: |
+          jq -e --arg evento "$GITHUB_EVENT_NAME" '
+            to_entries | all(
+              .value.result == (
+                if .key == "revisao-dependencias" and $evento != "pull_request"
+                then "skipped" else "success" end
+              )
+            )
+          ' <<< "$RESULTADOS"
