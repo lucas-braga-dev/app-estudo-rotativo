@@ -76,6 +76,14 @@ As rotinas deste documento são reutilizáveis no repositório. Sua primeira exe
 
 A homologação da publicação depende da configuração efetiva do GitHub e do Worker da Cloudflare. A validação de migrações usa um banco isolado e a publicação da PWA não aplica migrações ao Supabase remoto.
 
+#### Ativação do deploy
+
+1. Concluir a execução do CI no GitHub. Proteger `main` com PR obrigatório e exigir o check `Validação` emitido pelo GitHub Actions. Habilitar push protection e os alertas do Dependabot nas configurações de segurança.
+2. No ambiente GitHub `production`, restringir a branch a `main` e cadastrar `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_WORKER_NAME` como variáveis, usando o Worker existente que serve o domínio oficial. Cadastrar `CLOUDFLARE_API_TOKEN` como segredo do ambiente, com acesso de edição de Workers limitado à conta de produção.
+3. Na Cloudflare, registrar a versão ativa e desativar a promoção automática pelo Workers Builds antes de habilitar a publicação no GitHub. Conferir que o domínio oficial está associado ao Worker existente. Manter `PUBLICACAO_AUTOMATICA` ausente até concluir essas verificações. [Configuração do Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
+4. Definir a variável de **repositório** `PUBLICACAO_AUTOMATICA=true` e validar a primeira publicação num push aprovado em `main`. Conferir o commit e o identificador da versão no resumo da execução, além da comparação da página, do manifesto e do service worker com o artefato publicado. O build de produção mantém conta e sincronização desativadas enquanto PT-002 estiver aberta no [PRD](PRD.md).
+5. Homologar uma falha de validação em ambiente isolado e comparar a versão ativa antes e depois. Se uma publicação precisar ser revertida, desabilitar `PUBLICACAO_AUTOMATICA`, verificar se há uma execução de publicação em andamento e, no histórico de Deployments do Worker, restaurar a versão íntegra registrada anteriormente. Repetir a verificação na origem oficial. [Rollback de Workers](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
+
 ## 4. Revisão e aprovação
 
 - **Consistência** — W1 a W4 cobrem os requisitos do MVP. O Supabase entra no pós-MVP.
