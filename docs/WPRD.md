@@ -64,9 +64,22 @@ As instruções de instalação da Ajuda seguem a documentação do [Chrome para
 
 As rotinas deste documento são reutilizáveis no repositório. Sua primeira execução em W1 serve para conferir se entradas, comandos e evidências são suficientes.
 
+### Integração contínua e publicação
+
+| Incremento | Entrega | Critério de aceite |
+| --- | --- | --- |
+| CI | Instalar pelo lockfile com Node 24. Rodar tipos, Vitest, build e Playwright nos três navegadores, incluindo atualização offline e preservação dos dados. Aplicar migrações e executar pgTAP em Supabase isolado. Guardar traces e screenshots de falhas por prazo curto. | O check obrigatório `Validação` só passa quando todos os jobs exigidos pelo evento passam. |
+| Segurança | Auditar dependências diretas e transitivas, incluindo as de desenvolvimento, com bloqueio a partir de vulnerabilidades altas. Revisar dependências novas em PRs, configurar Dependabot para npm e Actions e reavaliar o lockfile periodicamente. Adotar análise estática, varredura de segredos e push protection. Fixar Actions por SHA e limitar permissões e credenciais por job. | PRs com achados bloqueantes ficam impedidos de integrar e commits reprovados ficam impedidos de publicar. |
+| Publicação | Exigir `Validação` na branch de produção e repetir os checks após o merge. Retirar a promoção automática pelo Workers Builds e publicar pelo GitHub Actions o mesmo artefato validado, com credenciais do ambiente de produção e deploys serializados. | Induzir uma falha num check obrigatório e confirmar que a versão ativa do Worker permanece a mesma. |
+| Pós-publicação | Verificar HTTPS, página inicial, manifesto e service worker na origem oficial. Registrar o commit e a versão do Worker e verificar o procedimento de rollback. | Uma publicação é rastreável e a equipe consegue identificar e restaurar a versão anterior. |
+| Qualidade complementar | Automatizar verificações de acessibilidade nos fluxos de onboarding e sessão. Medir o JavaScript inicial antes de definir um orçamento obrigatório. | As medições estabelecem a linha de base para tornar os limites obrigatórios. |
+
+A homologação da publicação depende da configuração efetiva do GitHub e do Worker da Cloudflare. A validação de migrações usa um banco isolado e a publicação da PWA não aplica migrações ao Supabase remoto.
+
 ## 4. Revisão e aprovação
 
 - **Consistência** — W1 a W4 cobrem os requisitos do MVP. O Supabase entra no pós-MVP.
+- **Integração contínua** — Asher aprovou a inclusão dos workflows no plano em 08/12/2026. A proteção da branch e o bloqueio do deploy dependem de homologação.
 - **Decisões consolidadas** — A configuração inicial exige uma lista com pelo menos uma disciplina. As avulsas exigem lista ativa após o tutorial, inclusive se estiver vazia. O nome livre permanece no registro, e estudar fora da vez dentro da lista preserva a disciplina pendente.
 - **Pendências de homologação** — A matriz de W4 registra as verificações realizadas e as pendentes. O acompanhamento do build na integração Cloudflare–GitHub, do desempenho e dos logs da hospedagem permanece em PT-006 no [PRD](PRD.md).
 - **Aprovação** — Asher aprovou os quatro documentos após a revisão final e confirmou os vínculos de lista e disciplina no estudo antecipado. Em 06/12/2026, aprovou o MVP e confirmou [Estudo Rotativo.png](../public/Estudo%20Rotativo.png) como logotipo único.
