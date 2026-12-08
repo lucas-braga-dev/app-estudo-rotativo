@@ -4,10 +4,28 @@ import { addDiscipline, createList, finishTutorial, selectList, setupList } from
 async function openSession(page: Page, topic: string, discipline?: string) {
   await page.getByRole('button', { name: /Iniciar (sessão|avulsa)/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Iniciar sessão' });
-  if (discipline) await dialog.getByLabel('Disciplina').fill(discipline);
+  if (discipline) await dialog.getByRole('combobox', { name: 'Disciplina', exact: true }).selectOption({ label: discipline });
   await dialog.getByLabel('Tópico').fill(topic);
   return dialog;
 }
+
+test('oferece todas as disciplinas da lista ao trocar a disciplina sugerida', async ({ page }) => {
+  await page.goto('/');
+  await setupList(page, 'Concursos');
+  await addDiscipline(page, 'Redes', 'exatas');
+  await addDiscipline(page, 'Português', 'humanas');
+  await addDiscipline(page, 'Matemática', 'exatas');
+  await finishTutorial(page);
+
+  const start = await openSession(page, 'Modelo OSI');
+  const field = start.getByRole('combobox', { name: 'Disciplina', exact: true });
+  await expect(field.locator('option:checked')).toHaveText('Redes');
+  await expect(field.getByRole('option')).toHaveText(['Avulsa', 'Redes', 'Português', 'Matemática']);
+  await field.selectOption({ label: 'Matemática' });
+  await start.getByRole('button', { name: 'Iniciar estudo' }).click();
+
+  await expect(page.getByRole('region', { name: 'Sessão em andamento' })).toContainText('Matemática');
+});
 
 test('retoma notas, bloqueia outra aba, corrige meia-noite e preserva a vez no estudo antecipado', async ({ page, context }) => {
   await page.goto('/');
@@ -95,7 +113,8 @@ test('registra avulsa com nome livre em uma lista vazia', async ({ page }) => {
   await createList(page, 'Vazia');
   await selectList(page, 'Vazia');
   await page.getByRole('button', { name: 'Início', exact: true }).click();
-  const start = await openSession(page, 'Cores complementares', 'Pintura');
+  const start = await openSession(page, 'Cores complementares');
+  await start.getByLabel('Nome da disciplina avulsa (opcional)').fill('Pintura');
   await start.getByRole('button', { name: 'Iniciar estudo' }).click();
   await page.getByRole('button', { name: 'Encerrar a sessão', exact: true }).click();
   const ending = page.getByRole('dialog', { name: 'Encerrar sessão' });

@@ -51,10 +51,13 @@ export function StartSession({ list, disciplines, pending, history, onClose }: {
       ? `${discipline.name} (${index + 1})`
       : discipline.name,
   }));
-  const [name, setName] = useState(choices.find((choice) => choice.discipline.id === pending?.id)?.label ?? '');
+  const [disciplineId, setDisciplineId] = useState(
+    choices.find((choice) => choice.discipline.id === pending?.id)?.discipline.id ?? '',
+  );
+  const [freeDiscipline, setFreeDiscipline] = useState('');
   const [topic, setTopic] = useState('');
   const [chosenType, setChosenType] = useState<SessionType | null | undefined>();
-  const discipline = choices.find((item) => item.label === name.trim())?.discipline;
+  const discipline = choices.find((item) => item.discipline.id === disciplineId)?.discipline;
   const previous = discipline ? history.filter((session) => session.disciplineId === discipline.id) : [];
   const lastType = previous[0]?.type;
   const type = chosenType === undefined
@@ -66,21 +69,21 @@ export function StartSession({ list, disciplines, pending, history, onClose }: {
     <Modal title="Iniciar sessão" onClose={onClose}>
       <form className="session-form" onSubmit={(event) => void submit(event, async () => {
         await startSession(database, list.id, {
-          topic, type, disciplineId: discipline?.id ?? null, freeDiscipline: name,
+          topic, type, disciplineId: discipline?.id ?? null, freeDiscipline,
         });
         onClose();
       })}>
         <label>Disciplina
-          <input list="session-disciplines" value={name} placeholder="Avulsa"
-            onChange={(event) => { setName(event.target.value); setChosenType(undefined); }} />
+          <select value={disciplineId} onChange={(event) => { setDisciplineId(event.target.value); setChosenType(undefined); }}>
+            <option value="">Avulsa</option>
+            {choices.map(({ discipline, label }) => <option key={discipline.id} value={discipline.id}>{label}</option>)}
+          </select>
         </label>
-        <datalist id="session-disciplines">
-          {choices.map(({ discipline, label }) => <option key={discipline.id} value={label} />)}
-        </datalist>
-        <div className="row">
-          <button type="button" onClick={() => { setName(''); setChosenType(undefined); }}>Avulsa</button>
-          {!discipline && <span className="muted">Sessão avulsa</span>}
-        </div>
+        {!discipline && (
+          <label>Nome da disciplina avulsa (opcional)
+            <input value={freeDiscipline} onChange={(event) => setFreeDiscipline(event.target.value)} />
+          </label>
+        )}
         <label>Tópico
           <input required list="session-topics" value={topic} onChange={(event) => setTopic(event.target.value)} />
         </label>
