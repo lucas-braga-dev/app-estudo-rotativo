@@ -3,7 +3,7 @@ name: Integração contínua
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'ci/**']
   schedule:
     - cron: '17 9 * * 2'
   workflow_dispatch:
@@ -30,6 +30,24 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:e2e
+      - name: Gerar o artefato de produção
+        env:
+          VITE_APP_BUILD: ${{ github.sha }}
+          VITE_ACCOUNTS_ENABLED: 'false'
+          VITE_INITIAL_SYNC_ENABLED: 'false'
+        run: npm run build -- --outDir dist-producao
+      - name: Verificar empacotamento Cloudflare
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: npm exec --offline -- wrangler deploy --name validacao-local --dry-run
+      - name: Guardar o artefato de produção
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: pwa-producao
+          path: dist-producao/
+          if-no-files-found: error
+          retention-days: 7
       - name: Guardar evidências de falhas no navegador
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -153,3 +171,71 @@ jobs:
               )
             )
           ' <<< "$RESULTADOS"
+
+  publicacao:
+    name: Publicar PWA
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PUBLICACAO_AUTOMATICA == 'true'
+    needs: validacao
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: pwa-producao
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-audit
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: pwa-producao
+          path: dist-producao
+      - name: Publicar a versão validada e registrar o identificador
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_WORKER_NAME: ${{ vars.CLOUDFLARE_WORKER_NAME }}
+          WRANGLER_SEND_METRICS: 'false'
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?Configure CLOUDFLARE_ACCOUNT_ID}"
+          : "${CLOUDFLARE_API_TOKEN:?Configure CLOUDFLARE_API_TOKEN}"
+          : "${CLOUDFLARE_WORKER_NAME:?Configure CLOUDFLARE_WORKER_NAME}"
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            echo "A branch main já tem um commit mais recente."
+            exit 1
+          fi
+          output="$(mktemp)"
+          WRANGLER_OUTPUT_FILE_PATH="$output" npm exec --offline -- wrangler versions upload \
+            --name "$CLOUDFLARE_WORKER_NAME" --message "$GITHUB_SHA"
+          version="$(jq -ers --arg worker "$CLOUDFLARE_WORKER_NAME" '
+            [.[] | select(.type == "version-upload" and .worker_name == $worker) | .version_id]
+            | if length == 1 then .[0] else error("Esperava uma versão do Worker") end
+            | select(type == "string" and test("^[0-9a-fA-F-]{36}$"))
+          ' "$output")"
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            echo "A branch main mudou durante o envio. A versão enviada não foi promovida."
+            exit 1
+          fi
+          npm exec --offline -- wrangler versions deploy "$version@100%" --yes \
+            --name "$CLOUDFLARE_WORKER_NAME" --message "$GITHUB_SHA"
+          printf 'Commit: `%s`\n\nVersão do Worker: `%s`\n' "$GITHUB_SHA" "$version" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verificar o artefato na origem oficial
+        shell: bash
+        run: |
+          origin="https://estudo-rotativo.asher-ren.com.br"
+          for file in index.html manifest.webmanifest sw.js; do
+            route="$file"
+            if [[ "$file" == index.html ]]; then route=""; fi
+            curl --fail --silent --show-error --retry 3 --max-time 20 \
+              "$origin/$route?release=$GITHUB_SHA" --output "$RUNNER_TEMP/$file"
+            cmp "dist-producao/$file" "$RUNNER_TEMP/$file"
+          done
